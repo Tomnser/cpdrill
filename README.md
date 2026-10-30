@@ -20,7 +20,13 @@ make check        # lint + mypy --strict + pytest + validate every exercise
 ```
 
 `make validate` checks every exercise. Generated hidden tests (`tests/hidden/gen-*`) are
-gitignored and rebuilt with `make build-tests`.
+gitignored and rebuilt with `make build-tests`, which skips exercises whose inputs are
+unchanged. The committed `tests/manifest.json` pins every hidden file's hash. `validate`
+regenerates the tests and fails on any difference. If a difference is intended, record it with:
+
+```bash
+./cpdrill validate --accept
+```
 
 ## Known limitations
 

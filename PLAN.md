@@ -31,7 +31,7 @@ Status: **approved 2026-10-30**. Milestone 1 (core engine) is done. Changes made
 5. **Function exercises need no line remapping.** The user's code is written to its own file `user.cpp`, which `harness.cpp` `#include`s, so the compiler already reports `user.cpp:LINE`. Diagnostics whose location is in `harness.cpp` (for example a wrong signature) are attached to line 1 and labelled "harness". No line arithmetic is needed.
 6. **Frontend types are generated from FastAPI's OpenAPI schema** (`openapi-typescript`, `make api-types`). The backend's Pydantic DTOs are the single source of truth, and the TS client cannot drift from them.
 7. **Data lives in the repo:** `var/cpdrill.db` and `var/cache/` (gitignored), configurable in `config.toml`.
-8. **Generated hidden tests are not committed** *(changed in M1)*. A max-size test is several MB, so committing them for ~28 exercises would add 100+ MB to git. `tests/hidden/gen-*` is gitignored and rebuilt deterministically by `make build-tests` (part of `make setup`), using fixed seeds and `random.Random(seed)` in `gen.py`. Hand-written `edge-*` tests and their outputs are committed.
+8. **Generated hidden tests are not committed** *(changed in M1)*. A max-size test is several MB, so committing them for ~28 exercises would add 100+ MB to git. `tests/hidden/gen-*` is gitignored and rebuilt deterministically by `make build-tests` (part of `make setup`), using fixed seeds and `random.Random(seed)` in `gen.py`. Hand-written `edge-*` tests and their outputs are committed. Each exercise also has a committed `tests/manifest.json` (see §4) that pins the exact bytes of every hidden file, so a rebuilt test set is proven identical.
 9. **Answers are enforced server-side.** The API does not send any of these until they are allowed: MC answer indices and `explain`, hidden test data, `debrief.md`, the reference solution, the technique and tags of a disguised exercise. Locally this is honour-system anyway, but enforcing it on the server keeps the UI honest and simple.
 
 ---
@@ -208,6 +208,9 @@ Validation inside the schema (Pydantic validators): every question has exactly o
 **Tests folder:**
 - `tests/sample/NN.in/.out`: hand-written and shown in the statement.
 - `tests/hidden/`: hand-written edge cases `edge-*.in` (their `.out` is filled in by `build-tests`) plus generated `gen-*.in/.out`. `build-tests` deletes and regenerates only `gen-*`, with deterministic seeds (`seed = index`), so the hidden set is reproducible. `gen-*` files are gitignored (see §1.8).
+- `tests/manifest.json` (committed) stores `inputs`, a sha256 over `gen.py`, `solution.cpp`, `harness.cpp` (function exercises), the `tests.generate` spec (which fixes the seeds) and the hand-written hidden inputs. It also stores a sha256 for every hidden `.in`/`.out` file.
+  - `build-tests` skips an exercise when `inputs` matches and the files on disk match. When the inputs changed, it regenerates and rewrites the manifest. When only files are missing (fresh clone), it regenerates and **fails** if the result differs from the manifest. `--force` regenerates even when everything is up to date.
+  - `validate` regenerates the whole hidden set into a temp dir and fails when the inputs are stale, the regenerated files differ from the manifest, or the files on disk differ from it. `validate --accept` installs the regenerated files and rewrites the manifest instead.
 - With no argument, `cpdrill build-tests` and `cpdrill validate` process every exercise. An argument is either a path or `<track>/<id>`.
 - `cpdrill new` scaffolds a working a+b example marked `CPDRILL-PLACEHOLDER`. `validate` fails until every marker has been removed, so a scaffold cannot be committed by accident.
 

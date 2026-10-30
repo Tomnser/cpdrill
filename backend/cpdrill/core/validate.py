@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,7 +14,17 @@ from cpdrill.core.languages.base import BuildProfile, Language
 from cpdrill.core.loader import discover
 from cpdrill.core.scaffold import PLACEHOLDER_MARKER
 from cpdrill.core.stress import StressError, run_stress
-from cpdrill.core.tests_io import MissingOutputError, TestGroup, load_cases
+from cpdrill.core.testgen import (
+    MANIFEST,
+    Drift,
+    TestGenError,
+    compute_drift,
+    describe_files,
+    differences,
+    hash_files,
+    install,
+)
+from cpdrill.core.tests_io import MissingOutputError, TestGroup, group_dir, load_cases
 
 Level = Literal["error", "warning"]
 TEXT_SUFFIXES = {".yaml", ".md", ".cpp", ".py", ".h"}
@@ -38,20 +49,25 @@ class Report:
         return all(issue.level != "error" for issue in self.issues)
 
 
-def validate_tree(root: Path, reference: Language, *, jobs: int) -> list[Report]:
+def validate_tree(
+    root: Path, reference: Language, *, jobs: int, accept: bool = False
+) -> list[Report]:
     registry = discover(root)
     reports = [Report(err.path, None, (Issue("error", err.message),)) for err in registry.errors]
 
     def one(exercise: Exercise) -> Report:
-        return Report(exercise.root, exercise.id, tuple(check_exercise(exercise, reference)))
+        issues = check_exercise(exercise, reference, accept=accept)
+        return Report(exercise.root, exercise.id, tuple(issues))
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         reports += pool.map(one, registry.all())
     return sorted(reports, key=lambda r: r.path)
 
 
-def check_exercise(exercise: Exercise, reference: Language) -> list[Issue]:
-    issues = _content_issues(exercise)
+def check_exercise(exercise: Exercise, reference: Language, *, accept: bool = False) -> list[Issue]:
+    """Run every check. With `accept`, regenerated hidden tests that differ from the manifest
+    are installed and recorded instead of being reported as an error."""
+    issues = _content_issues(exercise) + _manifest_issues(exercise, reference, accept=accept)
     try:
         cases = load_cases(exercise, TestGroup.SAMPLE) + load_cases(exercise, TestGroup.HIDDEN)
     except MissingOutputError as exc:
@@ -113,6 +129,41 @@ def _content_issues(exercise: Exercise) -> list[Issue]:
                 Issue("error", f"hint {number} contains a code block; hints show no code")
             )
     return issues
+
+
+def _manifest_issues(exercise: Exercise, reference: Language, *, accept: bool) -> list[Issue]:
+    """Regenerate the hidden tests from scratch and compare them with `tests/manifest.json`."""
+    with tempfile.TemporaryDirectory(prefix="cpdrill-validate-") as tmp:
+        try:
+            drift = compute_drift(exercise, reference, Path(tmp))
+        except TestGenError as exc:
+            return [Issue("error", f"cannot regenerate hidden tests: {exc}")]
+        problem = _drift_problem(drift, hash_files(group_dir(exercise, TestGroup.HIDDEN)))
+        if problem is None:
+            return []
+        if accept:
+            install(exercise, Path(tmp), drift)
+            return [Issue("warning", f"accepted: {problem}; tests/{MANIFEST} updated")]
+    return [Issue("error", f"{problem} (or rerun with --accept to record the regenerated tests)")]
+
+
+def _drift_problem(drift: Drift, on_disk: dict[str, str]) -> str | None:
+    if drift.manifest is None:
+        return f"tests/{MANIFEST} is missing; run `cpdrill build-tests`"
+    if drift.inputs_changed:
+        return (
+            "gen.py, the solution, the harness, tests.generate or a hand-written hidden input "
+            f"changed since tests/{MANIFEST} was written; run `cpdrill build-tests`"
+        )
+    if drift.changed_files:
+        return f"regenerated tests differ from the manifest ({describe_files(drift.changed_files)})"
+    stale = sorted(differences(drift.manifest.files, on_disk))
+    if stale:
+        return (
+            f"tests/hidden/ does not match the manifest ({describe_files(stale)}); "
+            "run `cpdrill build-tests`"
+        )
+    return None
 
 
 def _stress_issues(exercise: Exercise, reference: Language, solution: str) -> list[Issue]:

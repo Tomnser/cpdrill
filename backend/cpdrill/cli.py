@@ -47,8 +47,14 @@ def build_tests_command(
     target: Annotated[
         str | None, typer.Argument(help="exercise, track folder or root (default: all)")
     ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="regenerate even when the manifest says up to date")
+    ] = False,
 ) -> None:
-    """Regenerate tests/hidden/gen-* with gen.py and compute hidden outputs from solution.cpp."""
+    """Regenerate hidden tests and tests/manifest.json; skip exercises whose inputs are unchanged.
+
+    Hidden inputs come from gen.py with fixed seeds, outputs from solution.cpp.
+    """
     config = load_config()
     registry = discover(_resolve(config, target) if target else config.exercises_dir)
     reference = _reference(config)
@@ -57,12 +63,12 @@ def build_tests_command(
         typer.echo(typer.style(f"skipped {error.path}: {error.message}", fg="red"))
     for exercise in registry.all():
         try:
-            report = build_tests(exercise, reference)
+            report = build_tests(exercise, reference, force=force)
         except TestGenError as exc:
             typer.echo(typer.style(f"FAIL {exercise.id}: {exc}", fg="red"))
             failed += 1
             continue
-        typer.echo(f"ok   {exercise.id}: {report.generated} generated, {report.outputs} outputs")
+        typer.echo(f"ok   {exercise.id}: {report.status.value} ({report.files} files)")
     if failed:
         raise typer.Exit(1)
 
@@ -75,12 +81,18 @@ def validate(
     jobs: Annotated[int, typer.Option(min=1, help="exercises checked in parallel")] = (
         os.cpu_count() or 2
     ),
+    accept: Annotated[
+        bool,
+        typer.Option(
+            "--accept", help="record regenerated hidden tests that differ from the manifest"
+        ),
+    ] = False,
 ) -> None:
-    """Check schema, files, reference AC, brute agreement and starter compilation."""
+    """Check schema, files, reproducible hidden tests, reference AC, brute agreement, starter."""
     config = load_config()
     reference = _reference(config)
     root = _resolve(config, target) if target else config.exercises_dir
-    reports = validate_tree(root, reference, jobs=jobs)
+    reports = validate_tree(root, reference, jobs=jobs, accept=accept)
     failed = 0
     for report in reports:
         label = report.exercise_id or str(report.path)

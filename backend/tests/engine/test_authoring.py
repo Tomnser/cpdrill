@@ -32,25 +32,6 @@ int main() {
 """
 
 
-def test_build_tests_is_deterministic_and_keeps_hand_written(
-    copied_exercise: Load, cpp: CppLanguage
-) -> None:
-    exercise = copied_exercise("basics/fx-sum")
-    hidden = exercise.root / "tests" / "hidden"
-    (hidden / "gen-99.in").write_text("stale\n")
-
-    report = build_tests(exercise, cpp)
-    assert (report.generated, report.outputs) == (3, 4)
-    names = sorted(p.name for p in hidden.iterdir())
-    assert names == [
-        "edge-01.in", "edge-01.out", "gen-01.in", "gen-01.out",
-        "gen-02.in", "gen-02.out", "gen-03.in", "gen-03.out",
-    ]  # fmt: skip
-    first = {p.name: p.read_bytes() for p in hidden.iterdir()}
-    build_tests(exercise, cpp)
-    assert first == {p.name: p.read_bytes() for p in hidden.iterdir()}
-
-
 def test_stress_finds_the_first_mismatch(fixture_exercise: Load, cpp: CppLanguage) -> None:
     exercise = fixture_exercise("basics/fx-sum")
     clean = run_stress(exercise, cpp, exercise.read_text("solution.cpp"), cpp)
@@ -78,9 +59,11 @@ def test_stress_can_be_stopped(fixture_exercise: Load, cpp: CppLanguage) -> None
     assert result.iterations == 5
 
 
-def test_validate_accepts_good_exercises(fixture_exercise: Load, cpp: CppLanguage) -> None:
+def test_validate_accepts_good_exercises(copied_exercise: Load, cpp: CppLanguage) -> None:
     for name in ("basics/fx-sum", "basics/fx-add"):
-        issues = check_exercise(fixture_exercise(name), cpp)
+        exercise = copied_exercise(name)
+        build_tests(exercise, cpp)
+        issues = check_exercise(exercise, cpp)
         assert [i for i in issues if i.level == "error"] == [], name
 
 
@@ -88,8 +71,10 @@ def test_validate_reports_wrong_solution_and_brute_disagreement(
     copied_exercise: Load, cpp: CppLanguage
 ) -> None:
     exercise = copied_exercise("basics/fx-sum")
+    build_tests(exercise, cpp)
     exercise.path("solution.cpp").write_text(OFF_FOR_THREE)
     messages = [i.message for i in check_exercise(exercise, cpp) if i.level == "error"]
+    assert any(m.startswith("gen.py, the solution") for m in messages)
     assert any(m.startswith("solution gets WA on sample/01") for m in messages)
     assert any(m.startswith("stress: solution and brute disagree") for m in messages)
 
@@ -98,13 +83,15 @@ def test_validate_reports_missing_outputs_and_broken_starter(
     copied_exercise: Load, cpp: CppLanguage
 ) -> None:
     exercise = copied_exercise("basics/fx-add")
+    build_tests(exercise, cpp)
     exercise.path("starter.cpp").write_text("long long add(long long a, long long b) {")
     messages = [i.message for i in check_exercise(exercise, cpp) if i.level == "error"]
     assert any(m.startswith("starter does not compile") for m in messages)
 
     (exercise.root / "tests" / "hidden" / "edge-01.out").unlink()
-    (message,) = [i.message for i in check_exercise(exercise, cpp)]
-    assert "build-tests" in message
+    messages = [i.message for i in check_exercise(exercise, cpp)]
+    assert any("does not match the manifest (edge-01.out)" in m for m in messages)
+    assert any("edge-01.in has no .out file; run `cpdrill build-tests`" in m for m in messages)
 
 
 def test_cli_new_then_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,7 +103,9 @@ def test_cli_new_then_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
     built = cli.invoke(app, ["build-tests", "algorithms/demo"])
     assert built.exit_code == 0, built.output
-    assert "10 generated, 11 outputs" in built.output
+    assert "demo: rebuilt (22 files)" in built.output
+    again = cli.invoke(app, ["build-tests"])
+    assert "demo: up to date (22 files)" in again.output
 
     checked = cli.invoke(app, ["validate"])
     assert checked.exit_code == 1
