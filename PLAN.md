@@ -1,6 +1,6 @@
 # cpdrill — Implementation Plan
 
-Status: **approved 2026-10-30**. Milestones 1–3 (core engine, UI skeleton, reasoned flow) are done. Changes made during implementation are marked *(changed in Mn)*.
+Status: **approved 2026-10-30**. Milestones 1–3 (core engine, UI skeleton, reasoned flow) are done, plus a draft-safety fix after M3. **M4 is next and not started.** Changes made during implementation are marked *(changed in Mn)*.
 
 ---
 
@@ -237,7 +237,9 @@ Validation inside the schema (Pydantic validators): every question has exactly o
 
 **Attempt lifecycle:** an attempt is created when you open an exercise and none is active. It is *unlocked* when the gate is passed (or immediately when there is no gate), and that starts the timer. It ends on AC (`outcome=ac`) or give-up (`gave_up`). For SRS exercises, ending the attempt derives the grade and updates the card in the same DB transaction. *(changed in M3)*
 - **Reopening an exercise** shows its latest attempt, even a finished one. A new attempt starts only on the first visit or when you click **Practice again**, so opening a solved exercise to look at it does not re-lock the editor.
+- **Exception for due reviews** *(added before M4, implemented in M4)*: when an exercise with `srs: true` is due (its card's due date is today or earlier) and its latest attempt is finished, opening it starts a new **review** attempt with blank-rewrite rules (see §6) instead of showing the finished one. An exercise that is not due keeps the behaviour above. An attempt that is already open is never discarded: it is shown, and it is graded when it ends.
 - **Unlocking:** the editor unlocks on an explicit **Start coding** (`POST /api/attempts/{id}/unlock`) after the last answer, so reading the final explanation is not timed.
+- **Drafts** *(changed after M3)*: every editor change is mirrored at once to localStorage (`cpdrill:draft:<attempt>`, with a timestamp), and the server copy is saved after a 0.8 s pause in typing. A pending save is flushed with `fetch(…, {keepalive: true})` on `pagehide` and on unmount. On load, the newer of the server draft (`draft_saved_at`, millisecond precision) and the local copy wins; a restored local copy is then saved back to the server. Local copies older than 30 days are pruned at startup.
 - **Judging:** Run, Submit and debug runs are `POST /api/attempts/{id}/run|submit|debug`. They are refused while the gate is locked, and every call is stored in `submissions`.
 
 **Grading** (`core/grading.py`, pure; the first matching rule wins, checked from worst to best):
@@ -273,7 +275,7 @@ Each milestone ends with `make validate`, `make test`, `make lint` and `make typ
 1. **Core engine.** `git init`, uv project, config, schema, loader, C++ language (detection, sanitizer probe, shim, stack flag), diagnostics parser, runner, checkers, judge, binary cache, Python stub, CLI `new`/`build-tests`/`validate`, layering test, pytest suite, 3 seed exercises (basics: prefix sums [function], stl: multiset erase-one, algorithms: DSU).
 2. **UI skeleton.** Vite app, OpenAPI type generation, exercise list, exercise page (statement with KaTeX, Monaco), Run/Submit + shortcuts, Results tab with diff, hidden-test summary, RE signal, CE markers, debug re-run.
 3. **Reasoned flow.** DB + migrations, attempts, reasoning gate, hints, give up, debrief (side-by-side diff with the reference), draft autosave.
-4. **SRS + blank rewrite + timer + drill + dashboard.**
+4. **SRS + blank rewrite + timer + drill + dashboard.** This includes the due-review rule from §5: opening a due `srs: true` exercise starts a new blank-rewrite review attempt instead of showing the latest finished one.
 5. **Template library + export, stress testing + custom tests.**
 6. **AI review.**
 7. **The other 25 seed exercises** (6 basics, 10 stl, 12 algorithms in total), `AUTHORING.md`, `.claude/skills/new-exercise/SKILL.md`, `CLAUDE.md`.

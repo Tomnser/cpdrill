@@ -64,4 +64,4 @@ def test_drafts_upsert(tmp_path: Path) -> None:
         assert drafts.get(conn, row.id) is None
         drafts.save(conn, row.id, "a", "t1")
         drafts.save(conn, row.id, "b", "t2")
-        assert drafts.get(conn, row.id) == "b"
+        assert drafts.get(conn, row.id) == drafts.DraftRow(code="b", updated_at="t2")

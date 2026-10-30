@@ -81,7 +81,8 @@ class AttemptService:
             if row.ended_at is None:
                 raise AttemptConflict("the debrief opens after an accepted submit or giving up")
             history = submissions.for_attempt(conn, attempt_id)
-            code = history[-1].code if history else drafts.get(conn, attempt_id) or ""
+            draft = drafts.get(conn, attempt_id)
+            code = history[-1].code if history else draft.code if draft is not None else ""
         return DebriefView(
             debrief=exercise.read_text(DEBRIEF),
             technique=exercise.spec.technique,
@@ -221,7 +222,8 @@ class AttemptService:
     # --- helpers -------------------------------------------------------------------------------
 
     def _now(self) -> str:
-        return self._clock().isoformat(timespec="seconds")
+        # Milliseconds: the browser compares the draft's save time with its local copy.
+        return self._clock().isoformat(timespec="milliseconds")
 
     def _load(self, conn: Connection, attempt_id: int) -> tuple[AttemptRow, Exercise]:
         row = attempts.get(conn, attempt_id)
@@ -263,7 +265,8 @@ class AttemptService:
             ],
             hints=spec.hints[: attempts.unlocked_hints(conn, row.id)],
             hints_total=len(spec.hints),
-            code=draft if draft is not None else _starter(starter),
+            code=draft.code if draft is not None else _starter(starter),
+            draft_saved_at=draft.updated_at if draft is not None else None,
             submits=len(submits),
             failed_submits=sum(s.verdict != Verdict.AC for s in submits),
         )

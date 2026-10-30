@@ -1,18 +1,30 @@
 import { useEffect, useRef } from "react";
 import { saveDraft } from "../api/queries";
+import { browserStorage, writeLocalDraft } from "../lib/drafts";
 
 const DELAY_MS = 800;
 
 /**
- * Save `code` to the attempt's draft shortly after each change, and immediately when the page
- * is hidden or the editor unmounts, so nothing typed is lost.
+ * Keep the attempt's draft safe:
+ * - every change is mirrored to localStorage at once (survives a reload that races the server);
+ * - the server copy is saved shortly after typing pauses;
+ * - a pending save is flushed with `keepalive` when the page is hidden or the editor unmounts.
+ *
+ * `serverCode` is what the server already holds, so loading it does not trigger a save, while
+ * a newer local copy restored on load does.
  */
-export function useDraftAutosave(attemptId: number, code: string, enabled: boolean) {
+export function useDraftAutosave(attemptId: number, code: string, serverCode: string, enabled: boolean) {
   const pending = useRef<string | null>(null);
-  const saved = useRef(code);
+  const saved = useRef(serverCode);
+  const mirrored = useRef(code);
 
   useEffect(() => {
-    if (!enabled || code === saved.current) return;
+    if (!enabled) return;
+    if (code !== mirrored.current) {
+      mirrored.current = code;
+      writeLocalDraft(browserStorage(), attemptId, { code, savedAt: Date.now() });
+    }
+    if (code === saved.current) return;
     pending.current = code;
     const timer = window.setTimeout(() => {
       pending.current = null;

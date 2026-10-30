@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -134,10 +135,13 @@ def test_give_up_ends_the_attempt(client: TestClient) -> None:
 
 def test_drafts_are_restored(client: TestClient) -> None:
     aid = open_attempt(client, "fx-sum")
+    assert call(client, "GET", "/api/exercises/fx-sum/attempt")["draft_saved_at"] is None
     call(client, "PUT", f"/api/attempts/{aid}/draft", expect=204, code="int main() { /* wip */ }")
-    assert (
-        call(client, "GET", "/api/exercises/fx-sum/attempt")["code"] == "int main() { /* wip */ }"
-    )
+    attempt = call(client, "GET", "/api/exercises/fx-sum/attempt")
+    assert attempt["code"] == "int main() { /* wip */ }"
+    saved_at = datetime.fromisoformat(attempt["draft_saved_at"])
+    assert saved_at.tzinfo is not None  # the browser compares it with its own clock
+    assert attempt["draft_saved_at"].count(".") == 1  # millisecond precision
 
 
 def test_disguised_technique_is_revealed_after_the_attempt(client: TestClient) -> None:

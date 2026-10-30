@@ -3,6 +3,13 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class DraftRow:
+    code: str
+    updated_at: str
 
 
 def save(conn: sqlite3.Connection, attempt_id: int, code: str, at: str) -> None:
@@ -14,6 +21,8 @@ def save(conn: sqlite3.Connection, attempt_id: int, code: str, at: str) -> None:
     )
 
 
-def get(conn: sqlite3.Connection, attempt_id: int) -> str | None:
-    row = conn.execute("SELECT code FROM drafts WHERE attempt_id = ?", (attempt_id,)).fetchone()
-    return None if row is None else str(row["code"])
+def get(conn: sqlite3.Connection, attempt_id: int) -> DraftRow | None:
+    row = conn.execute(
+        "SELECT code, updated_at FROM drafts WHERE attempt_id = ?", (attempt_id,)
+    ).fetchone()
+    return None if row is None else DraftRow(code=row["code"], updated_at=row["updated_at"])

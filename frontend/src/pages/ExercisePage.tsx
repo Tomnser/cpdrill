@@ -9,6 +9,7 @@ import { ReasoningPanel } from "../components/ReasoningPanel";
 import { ResultsPanel } from "../components/ResultsPanel";
 import { Statement } from "../components/Statement";
 import { useDraftAutosave } from "../hooks/useDraftAutosave";
+import { browserStorage, newerDraft, readLocalDraft, removeLocalDraft } from "../lib/drafts";
 import { toMarkers } from "../lib/markers";
 
 type Actions = ReturnType<typeof useAttemptActions>;
@@ -53,8 +54,19 @@ interface WorkspaceProps {
   actions: Actions;
 }
 
+/** The editor's starting content: the server draft, unless the local mirror is newer. */
+function initialCode(attempt: AttemptView): string {
+  const storage = browserStorage();
+  const chosen = newerDraft(
+    { code: attempt.code, savedAt: attempt.draft_saved_at },
+    readLocalDraft(storage, attempt.id),
+  );
+  if (chosen.source === "server") removeLocalDraft(storage, attempt.id);
+  return chosen.code;
+}
+
 function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
-  const [code, setCode] = useState(attempt.code);
+  const [code, setCode] = useState(() => initialCode(attempt));
   const [tab, setTab] = useState<Tab>("results");
   // `run` numbers each judge call so the results panel starts fresh (rows open, no debug output).
   const [judged, setJudged] = useState<{ run: number; result: JudgeResult; code: string } | null>(null);
@@ -66,7 +78,7 @@ function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
   const busy = Object.values(actions).some((m) => m.isPending);
   const actionError = Object.values(actions).find((m) => m.error)?.error;
 
-  useDraftAutosave(attempt.id, code, !locked);
+  useDraftAutosave(attempt.id, code, attempt.code, !locked);
 
   const updateCode = (next: string) => {
     codeRef.current = next;

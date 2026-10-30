@@ -113,6 +113,8 @@ class AttemptView(BaseModel):
     hints_total: int
     code: str
     """What the editor should show: the autosaved draft, else the starter."""
+    draft_saved_at: str | None
+    """When the server saved `code` (ISO 8601, milliseconds); null when `code` is the starter."""
     submits: int
     failed_submits: int
 

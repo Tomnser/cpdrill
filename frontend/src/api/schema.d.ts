@@ -305,6 +305,8 @@ export interface components {
             hints_total: number;
             /** Code */
             code: string;
+            /** Draft Saved At */
+            draft_saved_at: string | null;
             /** Submits */
             submits: number;
             /** Failed Submits */
