@@ -4,12 +4,18 @@ A local app for deliberate C++ practice for SWERC/ICPC. The design is in [PLAN.m
 
 ## Setup
 
-Requirements: macOS, Homebrew GCC (`brew install gcc`), `uv` (`brew install uv`), Node 20+.
+Requirements: macOS, Homebrew GCC (`brew install gcc`), `uv` (`brew install uv`), Node 20+ with npm.
 
 ```bash
-make setup        # install Python deps, create config.toml, build generated hidden tests
-make check        # lint + mypy --strict + pytest + validate every exercise
+make setup        # install Python + npm deps, create config.toml, build generated hidden tests
+make dev          # backend :8000 + Vite :5173 with hot reload → http://127.0.0.1:5173
+make run          # build the frontend, serve everything from :8000 → http://127.0.0.1:8000
+make check        # ruff, mypy --strict, pytest, frontend typecheck/lint/vitest, validate
 ```
+
+Shortcuts on an exercise page: `Cmd+Enter` runs the samples, and `Cmd+Shift+Enter` submits
+(samples, then hidden tests). On a runtime error, **Re-run with sanitizers** builds with
+`-O0 -g -fsanitize=address,undefined` and shows the report.
 
 ## Authoring exercises
 

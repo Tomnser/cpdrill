@@ -75,4 +75,4 @@ def test_discover_accepts_a_single_exercise_folder() -> None:
 def test_fixture_tree_loads_cleanly() -> None:
     registry = discover(FIXTURES)
     assert not registry.errors
-    assert {e.id for e in registry.all()} == {"fx-sum", "fx-add"}
+    assert {e.id for e in registry.all()} == {"fx-sum", "fx-add", "fx-disguised"}

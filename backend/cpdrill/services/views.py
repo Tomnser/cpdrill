@@ -1,0 +1,126 @@
+"""What the outside world sees: request bodies and response views built by the services.
+
+Services apply policy (hidden test data never leaves the server, disguised techniques are
+withheld) while building these, so the API layer only has to return them.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from cpdrill.core.diagnostics import Diagnostic
+from cpdrill.core.judge import Verdict
+from cpdrill.core.schema import Kind, Track
+from cpdrill.core.tests_io import TestGroup
+
+JudgeKind = Literal["run", "submit", "debug"]
+
+
+class ProfileView(BaseModel):
+    available: bool
+    compiler: str | None
+    note: str
+
+
+class ToolchainView(BaseModel):
+    language: str
+    display_name: str
+    available: bool
+    release: ProfileView
+    debug: ProfileView
+    warnings: list[str]
+
+
+class ExerciseSummary(BaseModel):
+    id: str
+    title: str
+    track: Track
+    kind: Kind
+    difficulty: int
+    disguised: bool
+    tags: list[str]
+    """Empty while a disguised exercise's technique is withheld."""
+    technique: str | None
+    """None while a disguised exercise's technique is withheld."""
+
+
+class LoadErrorView(BaseModel):
+    path: str
+    message: str
+
+
+class ExerciseList(BaseModel):
+    exercises: list[ExerciseSummary]
+    errors: list[LoadErrorView]
+
+
+class SampleView(BaseModel):
+    name: str
+    input: str
+    output: str
+
+
+class ExerciseDetail(ExerciseSummary):
+    statement: str
+    signature: str | None
+    starter: str
+    user_file: str
+    """File name the code is compiled as; compiler diagnostics refer to it."""
+    language: str
+    time_ms: int
+    memory_mb: int
+    checker: str
+    target_minutes: int
+    samples: list[SampleView]
+    hidden_count: int
+
+
+class CodeRequest(BaseModel):
+    code: str = Field(max_length=1_000_000)
+    language: str = "cpp"
+
+
+class DebugRequest(CodeRequest):
+    group: Literal[TestGroup.SAMPLE, TestGroup.HIDDEN]
+    name: str
+
+
+class TestResult(BaseModel):
+    group: TestGroup
+    name: str
+    index: int
+    """1-based position within its group: hidden tests are shown as "hidden #index"."""
+    verdict: Verdict
+    message: str
+    time_ms: int
+    """CPU time; the verdict compares it with the limit."""
+    wall_ms: int
+    peak_memory_kb: int
+    over_memory_limit: bool
+    """Advisory: macOS cannot enforce memory limits, so this never changes the verdict."""
+    signal: str | None
+    exit_code: int | None
+    input_lines: int
+    input_bytes: int
+    input: str | None
+    """None for hidden tests, whose data is never shown."""
+    expected: str | None
+    actual: str | None
+    stderr: str | None
+
+
+class JudgeResult(BaseModel):
+    kind: JudgeKind
+    verdict: Verdict
+    language: str
+    compiler: str
+    flags: list[str]
+    cached: bool
+    compile_log: str
+    diagnostics: list[Diagnostic]
+    user_file: str
+    tests: list[TestResult]
+    hidden_total: int
+    """How many hidden tests exist (a submit stops at the first failing one)."""

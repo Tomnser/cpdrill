@@ -1,6 +1,6 @@
 # cpdrill — Implementation Plan
 
-Status: **approved 2026-10-30**. Milestone 1 (core engine) is done. Changes made during implementation are marked *(changed in M1)*.
+Status: **approved 2026-10-30**. Milestones 1 (core engine) and 2 (UI skeleton) are done. Changes made during implementation are marked *(changed in M1)* or *(changed in M2)*.
 
 ---
 
@@ -130,13 +130,16 @@ SWERC/                              (repo root = the cpdrill app)
         connection.py  migrations/0001_init.sql
         attempts.py  submissions.py  drafts.py  srs.py  library.py  custom_tests.py  reviews.py  drills.py  stats.py
       services/
-        exercises.py                list/filters/status, disguise redaction
-        attempts.py                 start/unlock/reasoning/hints/give-up/finish → SRS
-        judging.py                  run/submit/debug-run orchestration
-        stress.py  drills.py  library.py  reviews.py  stats.py
+        views.py                    request/response models (changed in M2, was api/dto.py)
+        context.py                  wires config, catalog, languages into Services
+        catalog.py                  exercise registry, re-read from disk on list
+        languages.py · toolchain.py language lookup, compiler status
+        exercises.py                list/detail, disguise redaction
+        judging.py                  run/submit/debug-run orchestration, hidden-data policy
+        attempts.py · stress.py · drills.py · library.py · reviews.py · stats.py   (later milestones)
       api/
-        dto.py                      request/response models
-        routers/{exercises,attempts,judge,stress,drills,library,reviews,stats,toolchain}.py
+        deps.py                     FastAPI dependency giving routers the Services
+        routers/{meta,exercises,judge,…}.py
     tests/
       unit/        test_schema, test_loader, test_checkers, test_diagnostics, test_srs, test_grading, test_drill, test_library_export, test_review_prompt, test_layering
       engine/      test_runner (TLE/RE/killpg/large output), test_cpp_toolchain, test_judge, test_stress   (marked `needs_compiler`)
@@ -145,20 +148,20 @@ SWERC/                              (repo root = the cpdrill app)
   frontend/
     package.json  vite.config.ts  tsconfig.json  eslint config
     src/
-      api/{schema.d.ts (generated), client.ts}
-      pages/{ExerciseList,Exercise,Dashboard,Drill,DrillSummary,Library,Stats}.tsx
-      components/
-        editor/{CodeEditor,DiffView,markers.ts}
-        exercise/{Statement,ReasoningGate,HintsTab,ResultsTab,DebriefTab,ReviewTab,StressTab,Timer}.tsx
-        common/…
-      hooks/{useAttempt,useShortcuts,useDraftAutosave}.ts
+      api/{schema.d.ts (generated, committed), client.ts, queries.ts}
+      monaco/setup.ts               bundles Monaco locally (no CDN) for @monaco-editor/react
+      lib/{markers,filters,format}.ts (+ *.test.ts)   pure helpers, unit-tested with vitest
+      pages/{ExerciseListPage,ExercisePage,…}.tsx
+      components/{CodeEditor,DiffView,Statement,ResultsPanel,TestRow,Markdown,…}.tsx
   exercises/
     basics/<id>/…   stl/<id>/…   algorithms/<id>/…
 ```
 
 **Libraries.** Backend: fastapi, uvicorn, pydantic v2, pyyaml, typer, anthropic; dev: ruff, mypy, pytest, import-linter. Frontend: react, react-router, @tanstack/react-query, @monaco-editor/react (editor, diff view, and `monaco.editor.colorize` for highlighting in the library, so no second highlighter), react-markdown + remark-math + rehype-katex, openapi-typescript; dev: vitest, eslint.
 
-**`make dev`** runs uvicorn `--reload` on 127.0.0.1:8000 and Vite on 127.0.0.1:5173 (which proxies `/api`). **`make run`** builds the frontend and runs uvicorn serving `frontend/dist`. Both bind only to `127.0.0.1`.
+*(changed in M2)* Request/response models live in `services/views.py`, not `api/dto.py`. The services apply the redaction policy (hidden data, disguised techniques) while building them, and the API layer may not be what decides that. `import-linter` was replaced by an AST test. TypeScript is pinned to 5.9: typescript-eslint does not support 7.x yet, and openapi-typescript needs 5.x. npm `overrides` pin patched `dompurify` (pulled in by Monaco) and `katex` (pulled in by remark-math/rehype-katex), so `npm audit` reports 0 vulnerabilities.
+
+**`make dev`** runs uvicorn `--reload` on 127.0.0.1:8000 and Vite on 127.0.0.1:5173 (which proxies `/api`). **`make run`** builds the frontend and runs uvicorn serving `frontend/dist`. Both bind only to `127.0.0.1`. **`make api-types`** regenerates `frontend/src/api/schema.d.ts` from FastAPI's OpenAPI schema, and `make check` runs it before the frontend typecheck, so drift between backend and frontend fails the check.
 
 ---
 
@@ -240,7 +243,7 @@ Validation inside the schema (Pydantic validators): every question has exactly o
 
 Your spec does not say where exactly 1 failed submit with 0 hints goes. I put it under "good". "Failed submit" means a Submit with a non-AC verdict, CE included. Runs never count.
 
-**Run / Submit:** Run = sample + your custom tests (full data shown). Submit = sample + hidden. Hidden WA shows "failed hidden test #k (input: N lines, B bytes)". RE shows the signal name (`SIGSEGV`, `SIGABRT`, `SIGFPE`…) and a "Re-run with sanitizers" button. That button runs the debug profile on the failing test only and shows the sanitizer stderr.
+**Run / Submit:** Run = sample + your custom tests (full data shown). Submit = sample + hidden. Hidden WA shows "failed hidden test #k (input: N lines, B bytes)". *(changed in M2)* A hidden WA also drops the checker message, because it quotes expected tokens. Submit runs the samples first and runs hidden tests (stopping at the first failure) only when every sample passes. RE shows the signal name (`SIGSEGV`, `SIGABRT`, `SIGFPE`…) and a "Re-run with sanitizers" button. That button runs the debug profile on the failing test only and shows the sanitizer stderr.
 
 ---
 
