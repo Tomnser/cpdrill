@@ -65,7 +65,6 @@ class SampleView(BaseModel):
 class ExerciseDetail(ExerciseSummary):
     statement: str
     signature: str | None
-    starter: str
     user_file: str
     """File name the code is compiled as; compiler diagnostics refer to it."""
     language: str
@@ -75,6 +74,68 @@ class ExerciseDetail(ExerciseSummary):
     target_minutes: int
     samples: list[SampleView]
     hidden_count: int
+
+
+AttemptStatus = Literal["locked", "active", "solved", "gave_up"]
+
+
+class QuestionView(BaseModel):
+    index: int
+    prompt: str
+    kind: Literal["choice", "free_text"]
+    choices: list[str]
+    """In the order shown for this attempt (shuffled in review attempts)."""
+    answered: bool
+    chosen: int | None
+    """Displayed position of the committed choice."""
+    correct: bool | None
+    correct_choice: int | None
+    """Displayed position of the right choice; withheld until this question is answered."""
+    explain: str | None
+    """Withheld until this question is answered."""
+    text: str | None
+
+
+class AttemptView(BaseModel):
+    id: int
+    exercise_id: str
+    mode: str
+    status: AttemptStatus
+    started_at: str
+    unlocked_at: str | None
+    ended_at: str | None
+    gate_required: bool
+    gate_open: bool
+    """All required answers are in; `unlock` may be called."""
+    questions: list[QuestionView]
+    hints: list[str]
+    """The hints unlocked so far, in order."""
+    hints_total: int
+    code: str
+    """What the editor should show: the autosaved draft, else the starter."""
+    submits: int
+    failed_submits: int
+
+
+class AnswerRequest(BaseModel):
+    choice: int | None = None
+    """Displayed position, for choice questions."""
+    text: str | None = Field(default=None, max_length=5000)
+    """For free-text questions."""
+
+
+class DraftRequest(BaseModel):
+    code: str = Field(max_length=1_000_000)
+
+
+class DebriefView(BaseModel):
+    debrief: str
+    technique: str
+    tags: list[str]
+    solution: str
+    """The reference solution, shown next to the user's code."""
+    code: str
+    """The user's last submitted code (else the draft)."""
 
 
 class CodeRequest(BaseModel):

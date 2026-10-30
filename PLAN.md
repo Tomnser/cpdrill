@@ -1,6 +1,6 @@
 # cpdrill — Implementation Plan
 
-Status: **approved 2026-10-30**. Milestones 1 (core engine) and 2 (UI skeleton) are done. Changes made during implementation are marked *(changed in M1)* or *(changed in M2)*.
+Status: **approved 2026-10-30**. Milestones 1–3 (core engine, UI skeleton, reasoned flow) are done. Changes made during implementation are marked *(changed in Mn)*.
 
 ---
 
@@ -24,7 +24,7 @@ Status: **approved 2026-10-30**. Milestones 1 (core engine) and 2 (UI skeleton) 
 
 ## 1. Key decisions (with justification)
 
-1. **Persistence: plain `sqlite3`, not SQLModel.** The schema is small and stable. Explicit SQL is easy to read and test, and it passes `mypy --strict` without plugin issues. SQLModel would add a second model system next to the Pydantic DTOs. All SQL lives in `db/` repository modules that return frozen Pydantic models. Migrations are numbered `.sql` files tracked with `PRAGMA user_version`.
+1. **Persistence: plain `sqlite3`, not SQLModel.** The schema is small and stable. Explicit SQL is easy to read and test, and it passes `mypy --strict` without plugin issues. SQLModel would add a second model system next to the Pydantic DTOs. All SQL lives in `db/` repository modules that return frozen dataclasses. `db.database.Connection` is re-exported so that services can type a unit of work without importing `sqlite3`; a layering test enforces that only `db/` imports it. Migrations are numbered `.sql` files tracked with `PRAGMA user_version`.
 2. **SRS: SM-2 (Anki-style, 4 grades), not FSRS.** FSRS only beats SM-2 when its parameters are fitted to hundreds of reviews. With one user and about 30 cards there is too little data to fit them. The four auto-derived grades (again/hard/good/easy) map directly onto SM-2. The scheduler is a single pure function `schedule(card, grade, today) -> card`. It is fully unit-tested.
 3. **Stress progress: polling (`GET /api/stress/{job}` every ~300 ms), not websockets.** One user, one job at a time. Polling has no connection state and is easy to test.
 4. **CE parsing: regex on GCC/clang text diagnostics** (`-fno-diagnostics-color`). Both compilers print `file:line:col: error|warning|note: msg`. GCC's JSON/SARIF formats are GCC-only and have changed between versions.
@@ -127,7 +127,7 @@ SWERC/                              (repo root = the cpdrill app)
         prompts/review.md           editable prompt template
         templates/new_exercise/     scaffolding for `cpdrill new` (common/ + stdio/ or function/)
       db/
-        connection.py  migrations/0001_init.sql
+        database.py  migrations/0001_attempts.sql   (each milestone adds its own migration)
         attempts.py  submissions.py  drafts.py  srs.py  library.py  custom_tests.py  reviews.py  drills.py  stats.py
       services/
         views.py                    request/response models (changed in M2, was api/dto.py)
@@ -233,7 +233,12 @@ Validation inside the schema (Pydantic validators): every question has exactly o
 - `ai_reviews(id, attempt_id, submission_id, mode socratic|full, model, response json, created_at)`
 - `drills(id, filter json, count, minutes_each, started_at, ended_at)` · `drill_items(drill_id, pos, exercise_id, attempt_id)`
 
-**Attempt lifecycle:** an attempt is created when you open an exercise and none is active. It is *unlocked* when the gate is passed (or immediately when there is no gate), and that starts the timer. It ends on AC (`outcome=ac`) or give-up (`gave_up`). For SRS exercises, ending the attempt derives the grade and updates the card in the same DB transaction.
+*(changed in M3)* Tables arrive with the milestone that uses them. `0001_attempts.sql` creates `attempts`, `reasoning_answers`, `hint_unlocks`, `submissions` and `drafts`. Hint counts and failed-submit counts are derived from `hint_unlocks` and `submissions` rather than stored on the attempt.
+
+**Attempt lifecycle:** an attempt is created when you open an exercise and none is active. It is *unlocked* when the gate is passed (or immediately when there is no gate), and that starts the timer. It ends on AC (`outcome=ac`) or give-up (`gave_up`). For SRS exercises, ending the attempt derives the grade and updates the card in the same DB transaction. *(changed in M3)*
+- **Reopening an exercise** shows its latest attempt, even a finished one. A new attempt starts only on the first visit or when you click **Practice again**, so opening a solved exercise to look at it does not re-lock the editor.
+- **Unlocking:** the editor unlocks on an explicit **Start coding** (`POST /api/attempts/{id}/unlock`) after the last answer, so reading the final explanation is not timed.
+- **Judging:** Run, Submit and debug runs are `POST /api/attempts/{id}/run|submit|debug`. They are refused while the gate is locked, and every call is stored in `submissions`.
 
 **Grading** (`core/grading.py`, pure; the first matching rule wins, checked from worst to best):
 1. gave up / timeout → **again** (the debrief can only be opened after AC or give-up; before AC, "Debrief" *is* give up, with a confirmation)

@@ -1,4 +1,4 @@
-"""Run / Submit / sanitizer re-run, and the policy for what a result may reveal.
+"""Run / Submit / sanitizer re-run for an attempt, and the policy for what a result may reveal.
 
 - Run judges the sample tests.
 - Submit judges samples, then hidden tests up to the first failure.
@@ -24,7 +24,7 @@ from cpdrill.core.tests_io import (
     input_files,
     load_cases,
 )
-from cpdrill.services.catalog import Catalog
+from cpdrill.services.attempts import AttemptService
 from cpdrill.services.languages import resolve_language
 from cpdrill.services.views import (
     CodeRequest,
@@ -46,21 +46,23 @@ class TestNotFound(Exception):
 
 
 class JudgingService:
+    """Judges code for an attempt and records every call in the attempt's history."""
+
     def __init__(
-        self, catalog: Catalog, languages: Mapping[str, Language], config: JudgeConfig
+        self, attempts: AttemptService, languages: Mapping[str, Language], config: JudgeConfig
     ) -> None:
-        self._catalog = catalog
+        self._attempts = attempts
         self._languages = languages
         self._config = config
 
-    def run(self, exercise_id: str, request: CodeRequest) -> JudgeResult:
-        exercise, language = self._resolve(exercise_id, request.language, BuildProfile.RELEASE)
+    def run(self, attempt_id: int, request: CodeRequest) -> JudgeResult:
+        exercise, language = self._resolve(attempt_id, request.language, BuildProfile.RELEASE)
         samples = _cases(exercise, TestGroup.SAMPLE)
         report = judge(exercise, language, request.code, samples)
-        return _view("run", exercise, language, report, _hidden_total(exercise))
+        return self._finish(attempt_id, "run", request, exercise, language, report)
 
-    def submit(self, exercise_id: str, request: CodeRequest) -> JudgeResult:
-        exercise, language = self._resolve(exercise_id, request.language, BuildProfile.RELEASE)
+    def submit(self, attempt_id: int, request: CodeRequest) -> JudgeResult:
+        exercise, language = self._resolve(attempt_id, request.language, BuildProfile.RELEASE)
         samples = _cases(exercise, TestGroup.SAMPLE)
         hidden = _cases(exercise, TestGroup.HIDDEN)
         report = judge(exercise, language, request.code, samples)
@@ -71,10 +73,10 @@ class JudgingService:
             report = JudgeReport(
                 report.build, report.diagnostics, report.outcomes + hidden_report.outcomes
             )
-        return _view("submit", exercise, language, report, len(hidden))
+        return self._finish(attempt_id, "submit", request, exercise, language, report)
 
-    def debug(self, exercise_id: str, request: DebugRequest) -> JudgeResult:
-        exercise, language = self._resolve(exercise_id, request.language, BuildProfile.DEBUG)
+    def debug(self, attempt_id: int, request: DebugRequest) -> JudgeResult:
+        exercise, language = self._resolve(attempt_id, request.language, BuildProfile.DEBUG)
         group = TestGroup(request.group)
         matching = [case for case in _cases(exercise, group) if case.name == request.name]
         if not matching:
@@ -87,13 +89,32 @@ class JudgingService:
             profile=BuildProfile.DEBUG,
             time_factor=self._config.debug_time_factor,
         )
-        return _view("debug", exercise, language, report, _hidden_total(exercise))
+        return self._finish(attempt_id, "debug", request, exercise, language, report)
 
     def _resolve(
-        self, exercise_id: str, language_id: str, profile: BuildProfile
+        self, attempt_id: int, language_id: str, profile: BuildProfile
     ) -> tuple[Exercise, Language]:
-        exercise = self._catalog.get(exercise_id)
+        exercise = self._attempts.exercise_for_judging(attempt_id)
         return exercise, resolve_language(self._languages, language_id, profile)
+
+    def _finish(
+        self,
+        attempt_id: int,
+        kind: JudgeKind,
+        request: CodeRequest,
+        exercise: Exercise,
+        language: Language,
+        report: JudgeReport,
+    ) -> JudgeResult:
+        self._attempts.record(
+            attempt_id,
+            kind=kind,
+            language=language.id,
+            code=request.code,
+            verdict=report.verdict,
+            compiler=report.build.compiler,
+        )
+        return _view(kind, exercise, language, report, _hidden_total(exercise))
 
 
 def _cases(exercise: Exercise, group: TestGroup) -> list[TestCase]:

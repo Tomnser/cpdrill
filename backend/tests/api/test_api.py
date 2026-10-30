@@ -8,10 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import FIXTURES
-
-from cpdrill.core.config import Config, PathsConfig
-from cpdrill.main import create_app
+from helpers import FIXTURES, make_client, open_attempt
 
 pytestmark = pytest.mark.needs_compiler
 
@@ -19,18 +16,14 @@ SUM_HEAD = "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    in
 INT_SUM = SUM_HEAD + "    int s = 0, x; while (n--) { cin >> x; s += x; } cout << s << '\\n';\n}\n"
 
 
-def make_client(root: Path, exercises: Path, frontend: Path | None = None) -> TestClient:
-    config = Config(root=root, paths=PathsConfig(exercises=exercises))
-    return TestClient(create_app(config, frontend=frontend))
-
-
 @pytest.fixture(scope="module")
 def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     return make_client(tmp_path_factory.mktemp("api-root"), FIXTURES)
 
 
-def post(client: TestClient, path: str, **body: Any) -> dict[str, Any]:
-    response = client.post(path, json=body)
+def judge(client: TestClient, exercise_id: str, action: str, **body: Any) -> dict[str, Any]:
+    attempt = open_attempt(client, exercise_id)
+    response = client.post(f"/api/attempts/{attempt}/{action}", json=body)
     assert response.status_code == 200, response.text
     data: dict[str, Any] = response.json()
     return data
@@ -51,7 +44,7 @@ def test_list_withholds_disguised_techniques(client: TestClient) -> None:
     listing = client.get("/api/exercises").json()
     assert listing["errors"] == []
     by_id = {e["id"]: e for e in listing["exercises"]}
-    assert set(by_id) == {"fx-sum", "fx-add", "fx-disguised"}
+    assert set(by_id) == {"fx-sum", "fx-add", "fx-disguised", "fx-gated"}
     assert by_id["fx-sum"]["technique"] == "Arithmetic"
     disguised = by_id["fx-disguised"]
     assert (disguised["disguised"], disguised["technique"], disguised["tags"]) == (True, None, [])
@@ -61,21 +54,20 @@ def test_detail(client: TestClient) -> None:
     detail = client.get("/api/exercises/fx-add").json()
     assert detail["signature"] == "long long add(long long a, long long b)"
     assert detail["user_file"] == "user.cpp"
-    assert detail["starter"].startswith("long long add(")
     assert detail["samples"] == [{"name": "01", "input": "1 2\n", "output": "3\n"}]
     assert detail["hidden_count"] == 1
-    assert client.get("/api/exercises/fx-sum").json()["starter"] == ""
 
 
 def test_unknown_exercise_and_language(client: TestClient) -> None:
     assert client.get("/api/exercises/nope").status_code == 404
-    response = client.post("/api/exercises/fx-sum/run", json={"code": "", "language": "python"})
+    attempt = open_attempt(client, "fx-sum")
+    response = client.post(f"/api/attempts/{attempt}/run", json={"code": "", "language": "python"})
     assert response.status_code == 503
     assert "not implemented" in response.json()["detail"]
 
 
 def test_run_judges_samples_with_full_data(client: TestClient) -> None:
-    result = post(client, "/api/exercises/fx-sum/run", code=solution("basics/fx-sum"))
+    result = judge(client, "fx-sum", "run", code=solution("basics/fx-sum"))
     assert (result["kind"], result["verdict"]) == ("run", "AC")
     (test,) = result["tests"]
     assert (test["group"], test["index"], test["input"], test["actual"]) == (
@@ -90,12 +82,12 @@ def test_run_judges_samples_with_full_data(client: TestClient) -> None:
 
 def test_submit_hides_hidden_data(client: TestClient) -> None:
     fresh = solution("basics/fx-sum") + "// submit-cache-check\n"
-    accepted = post(client, "/api/exercises/fx-sum/submit", code=fresh)
+    accepted = judge(client, "fx-sum", "submit", code=fresh)
     assert accepted["verdict"] == "AC"
     assert accepted["cached"] is False
     assert [t["group"] for t in accepted["tests"]] == ["sample", "hidden"]
 
-    wrong = post(client, "/api/exercises/fx-sum/submit", code=INT_SUM)
+    wrong = judge(client, "fx-sum", "submit", code=INT_SUM)
     assert wrong["verdict"] == "WA"
     hidden = wrong["tests"][-1]
     assert (hidden["group"], hidden["index"], hidden["verdict"]) == ("hidden", 1, "WA")
@@ -106,14 +98,14 @@ def test_submit_hides_hidden_data(client: TestClient) -> None:
 
 
 def test_submit_stops_before_hidden_when_a_sample_fails(client: TestClient) -> None:
-    result = post(client, "/api/exercises/fx-sum/submit", code=SUM_HEAD + "    cout << 0;\n}\n")
+    result = judge(client, "fx-sum", "submit", code=SUM_HEAD + "    cout << 0;\n}\n")
     assert result["verdict"] == "WA"
     assert [t["group"] for t in result["tests"]] == ["sample"]
 
 
 def test_compile_errors_point_into_user_code(client: TestClient) -> None:
     code = "long long add(long long a, long long b) {\n    return a + c;\n}\n"
-    result = post(client, "/api/exercises/fx-add/run", code=code)
+    result = judge(client, "fx-add", "run", code=code)
     assert result["verdict"] == "CE"
     assert result["tests"] == []
     errors = [d for d in result["diagnostics"] if d["severity"] == "error"]
@@ -123,15 +115,16 @@ def test_compile_errors_point_into_user_code(client: TestClient) -> None:
 
 def test_debug_rerun_shows_sanitizer_output_for_hidden_test(client: TestClient) -> None:
     code = SUM_HEAD + "    vector<int> v(n); cout << v.data()[n + 7] << '\\n';\n}\n"
-    result = post(client, "/api/exercises/fx-sum/debug", code=code, group="hidden", name="edge-01")
+    result = judge(client, "fx-sum", "debug", code=code, group="hidden", name="edge-01")
     (test,) = result["tests"]
     assert (result["kind"], test["verdict"], test["input"]) == ("debug", "RE", None)
     assert "AddressSanitizer" in test["stderr"]
 
 
 def test_debug_on_unknown_test(client: TestClient) -> None:
+    attempt = open_attempt(client, "fx-sum")
     response = client.post(
-        "/api/exercises/fx-sum/debug", json={"code": "", "group": "sample", "name": "99"}
+        f"/api/attempts/{attempt}/debug", json={"code": "", "group": "sample", "name": "99"}
     )
     assert response.status_code == 404
 
@@ -141,7 +134,8 @@ def test_missing_outputs_are_reported(tmp_path: Path) -> None:
     shutil.copytree(FIXTURES / "basics" / "fx-sum", exercises / "basics" / "fx-sum")
     (exercises / "basics" / "fx-sum" / "tests" / "hidden" / "edge-01.out").unlink()
     client = make_client(tmp_path, exercises)
-    response = client.post("/api/exercises/fx-sum/submit", json={"code": INT_SUM})
+    attempt = open_attempt(client, "fx-sum")
+    response = client.post(f"/api/attempts/{attempt}/submit", json={"code": INT_SUM})
     assert response.status_code == 409
     assert "make build-tests" in response.json()["detail"]
 

@@ -4,13 +4,13 @@ import { TestRow } from "./TestRow";
 import { VerdictBadge } from "./VerdictBadge";
 
 interface Props {
-  exerciseId: string;
+  attemptId: number;
   result: JudgeResult;
   code: string;
   onJump: (line: number, column: number) => void;
 }
 
-export function ResultsPanel({ exerciseId, result, code, onJump }: Props) {
+export function ResultsPanel({ attemptId, result, code, onJump }: Props) {
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   const warnings = result.diagnostics.filter((d) => d.severity === "warning");
   const shown = errors.length > 0 ? errors : warnings;
@@ -59,7 +59,7 @@ export function ResultsPanel({ exerciseId, result, code, onJump }: Props) {
       {result.verdict !== "CE" && (
         <ul className="test-list" aria-label={VERDICT_LABEL[result.verdict]}>
           {result.tests.map((test) => (
-            <TestRow key={`${test.group}/${test.name}`} exerciseId={exerciseId} test={test} code={code} />
+            <TestRow key={`${test.group}/${test.name}`} attemptId={attemptId} test={test} code={code} />
           ))}
         </ul>
       )}

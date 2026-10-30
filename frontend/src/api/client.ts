@@ -10,6 +10,9 @@ export type JudgeResult = Schemas["JudgeResult"];
 export type TestResult = Schemas["TestResult"];
 export type Diagnostic = Schemas["Diagnostic"];
 export type Verdict = Schemas["Verdict"];
+export type AttemptView = Schemas["AttemptView"];
+export type QuestionView = Schemas["QuestionView"];
+export type DebriefView = Schemas["DebriefView"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 

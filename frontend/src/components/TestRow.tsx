@@ -6,16 +6,16 @@ import { DiffView } from "./DiffView";
 import { VerdictBadge } from "./VerdictBadge";
 
 interface Props {
-  exerciseId: string;
+  attemptId: number;
   test: TestResult;
   /** The code that produced this result, re-run as-is with sanitizers. */
   code: string;
 }
 
-export function TestRow({ exerciseId, test, code }: Props) {
+export function TestRow({ attemptId, test, code }: Props) {
   const isHidden = test.group === "hidden";
   const [open, setOpen] = useState(!isHidden && test.verdict !== "AC");
-  const debug = useDebugRun(exerciseId);
+  const debug = useDebugRun(attemptId);
   const debugAvailable = useToolchain().data?.find((t) => t.language === "cpp")?.debug.available ?? false;
   const canDebug = test.verdict === "RE" && test.group !== "custom" && debugAvailable;
 

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/exercises", tags=["exercises"])
 
 @router.get("")
 def list_exercises(services: ServicesDep) -> ExerciseList:
-    return exercises.list_exercises(services.catalog)
+    return exercises.list_exercises(services.catalog, services.attempts.revealed_exercises())
 
 
 @router.get("/{exercise_id}")
@@ -21,4 +21,7 @@ def get_exercise(
     exercise_id: str, services: ServicesDep, language: str = REFERENCE_LANGUAGE
 ) -> ExerciseDetail:
     exercise = services.catalog.get(exercise_id)
-    return exercises.detail(exercise, resolve_language(services.languages, language))
+    revealed = exercise_id in services.attempts.revealed_exercises()
+    return exercises.detail(
+        exercise, resolve_language(services.languages, language), revealed=revealed
+    )

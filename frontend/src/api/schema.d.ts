@@ -55,7 +55,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/exercises/{exercise_id}/run": {
+    "/api/exercises/{exercise_id}/attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Attempt
+         * @description The open attempt, else the latest finished one, else null.
+         */
+        get: operations["current_attempt_api_exercises__exercise_id__attempt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Attempt */
+        post: operations["start_attempt_api_exercises__exercise_id__attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/answers/{question}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description Commit an answer; for choice questions the response reveals correctness and explanation.
+         */
+        post: operations["answer_api_attempts__attempt_id__answers__question__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock
+         * @description Open the editor and start the timer once the gate is answered.
+         */
+        post: operations["unlock_api_attempts__attempt_id__unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock Hint */
+        post: operations["unlock_hint_api_attempts__attempt_id__hints_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/give-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give Up */
+        post: operations["give_up_api_attempts__attempt_id__give_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Draft */
+        put: operations["save_draft_api_attempts__attempt_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/debrief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Debrief
+         * @description Available after an accepted submit or giving up.
+         */
+        get: operations["debrief_api_attempts__attempt_id__debrief_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/run": {
         parameters: {
             query?: never;
             header?: never;
@@ -68,14 +216,14 @@ export interface paths {
          * Run
          * @description Judge the sample tests.
          */
-        post: operations["run_api_exercises__exercise_id__run_post"];
+        post: operations["run_api_attempts__attempt_id__run_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/exercises/{exercise_id}/submit": {
+    "/api/attempts/{attempt_id}/submit": {
         parameters: {
             query?: never;
             header?: never;
@@ -86,16 +234,16 @@ export interface paths {
         put?: never;
         /**
          * Submit
-         * @description Judge samples, then hidden tests up to the first failure.
+         * @description Judge samples, then hidden tests up to the first failure. AC ends the attempt.
          */
-        post: operations["submit_api_exercises__exercise_id__submit_post"];
+        post: operations["submit_api_attempts__attempt_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/exercises/{exercise_id}/debug": {
+    "/api/attempts/{attempt_id}/debug": {
         parameters: {
             query?: never;
             header?: never;
@@ -108,7 +256,7 @@ export interface paths {
          * Debug
          * @description Re-run one test with sanitizers.
          */
-        post: operations["debug_api_exercises__exercise_id__debug_post"];
+        post: operations["debug_api_attempts__attempt_id__debug_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -119,6 +267,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerRequest */
+        AnswerRequest: {
+            /** Choice */
+            choice?: number | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** AttemptView */
+        AttemptView: {
+            /** Id */
+            id: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Mode */
+            mode: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "locked" | "active" | "solved" | "gave_up";
+            /** Started At */
+            started_at: string;
+            /** Unlocked At */
+            unlocked_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Gate Required */
+            gate_required: boolean;
+            /** Gate Open */
+            gate_open: boolean;
+            /** Questions */
+            questions: components["schemas"]["QuestionView"][];
+            /** Hints */
+            hints: string[];
+            /** Hints Total */
+            hints_total: number;
+            /** Code */
+            code: string;
+            /** Submits */
+            submits: number;
+            /** Failed Submits */
+            failed_submits: number;
+        };
         /** CodeRequest */
         CodeRequest: {
             /** Code */
@@ -128,6 +319,19 @@ export interface components {
              * @default cpp
              */
             language?: string;
+        };
+        /** DebriefView */
+        DebriefView: {
+            /** Debrief */
+            debrief: string;
+            /** Technique */
+            technique: string;
+            /** Tags */
+            tags: string[];
+            /** Solution */
+            solution: string;
+            /** Code */
+            code: string;
         };
         /** DebugRequest */
         DebugRequest: {
@@ -162,6 +366,11 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** DraftRequest */
+        DraftRequest: {
+            /** Code */
+            code: string;
+        };
         /** ExerciseDetail */
         ExerciseDetail: {
             /** Id */
@@ -182,8 +391,6 @@ export interface components {
             statement: string;
             /** Signature */
             signature: string | null;
-            /** Starter */
-            starter: string;
             /** User File */
             user_file: string;
             /** Language */
@@ -277,6 +484,32 @@ export interface components {
             compiler: string | null;
             /** Note */
             note: string;
+        };
+        /** QuestionView */
+        QuestionView: {
+            /** Index */
+            index: number;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "free_text";
+            /** Choices */
+            choices: string[];
+            /** Answered */
+            answered: boolean;
+            /** Chosen */
+            chosen: number | null;
+            /** Correct */
+            correct: boolean | null;
+            /** Correct Choice */
+            correct_choice: number | null;
+            /** Explain */
+            explain: string | null;
+            /** Text */
+            text: string | null;
         };
         /** SampleView */
         SampleView: {
@@ -445,12 +678,267 @@ export interface operations {
             };
         };
     };
-    run_api_exercises__exercise_id__run_post: {
+    current_attempt_api_exercises__exercise_id__attempt_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_attempt_api_exercises__exercise_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_attempts__attempt_id__answers__question__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+                question: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_api_attempts__attempt_id__unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_hint_api_attempts__attempt_id__hints_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_up_api_attempts__attempt_id__give_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_attempts__attempt_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    debrief_api_attempts__attempt_id__debrief_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebriefView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_attempts__attempt_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
             };
             cookie?: never;
         };
@@ -480,12 +968,12 @@ export interface operations {
             };
         };
     };
-    submit_api_exercises__exercise_id__submit_post: {
+    submit_api_attempts__attempt_id__submit_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                exercise_id: string;
+                attempt_id: number;
             };
             cookie?: never;
         };
@@ -515,12 +1003,12 @@ export interface operations {
             };
         };
     };
-    debug_api_exercises__exercise_id__debug_post: {
+    debug_api_attempts__attempt_id__debug_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                exercise_id: string;
+                attempt_id: number;
             };
             cookie?: never;
         };

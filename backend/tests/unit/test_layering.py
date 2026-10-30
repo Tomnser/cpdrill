@@ -12,6 +12,8 @@ from cpdrill.core.loader import discover
 
 PACKAGE = Path(__file__).parents[2] / "cpdrill"
 CORE_FORBIDDEN = ("fastapi", "starlette", "cpdrill.db", "cpdrill.api", "cpdrill.services")
+DB_FORBIDDEN = ("fastapi", "starlette", "cpdrill.api", "cpdrill.services")
+API_FORBIDDEN = ("sqlite3", "cpdrill.db")
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -29,6 +31,27 @@ def imported_modules(path: Path) -> set[str]:
 def test_core_has_no_web_or_persistence_imports(path: Path) -> None:
     bad = {m for m in imported_modules(path) if m.startswith(CORE_FORBIDDEN)}
     assert not bad, f"{path.relative_to(PACKAGE)} imports {bad}"
+
+
+@pytest.mark.parametrize("path", sorted((PACKAGE / "db").rglob("*.py")), ids=lambda p: p.name)
+def test_db_is_below_services(path: Path) -> None:
+    bad = {m for m in imported_modules(path) if m.startswith(DB_FORBIDDEN)}
+    assert not bad, f"{path.relative_to(PACKAGE)} imports {bad}"
+
+
+@pytest.mark.parametrize("path", sorted((PACKAGE / "api").rglob("*.py")), ids=lambda p: p.name)
+def test_api_does_not_touch_persistence(path: Path) -> None:
+    bad = {m for m in imported_modules(path) if m.startswith(API_FORBIDDEN)}
+    assert not bad, f"{path.relative_to(PACKAGE)} imports {bad}"
+
+
+def test_only_db_imports_sqlite() -> None:
+    offenders = [
+        path.relative_to(PACKAGE)
+        for path in PACKAGE.rglob("*.py")
+        if "sqlite3" in imported_modules(path) and path.parent.name != "db"
+    ]
+    assert offenders == []
 
 
 def test_no_exercise_specific_logic_in_code() -> None:

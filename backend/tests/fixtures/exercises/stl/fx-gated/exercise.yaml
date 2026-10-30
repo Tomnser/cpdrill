@@ -1,0 +1,15 @@
+title: Fixture gated sum
+technique: Arithmetic
+limits: { time_ms: 500, memory_mb: 16 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Which type holds the sum?"
+      choices: ["int", "short", "long long"]
+      answer: 2
+      explain: "Sums reach 2e12."
+    - prompt: "Your plan?"
+      free_text: true
+hints:
+  - "First hint."
+  - "Second hint."

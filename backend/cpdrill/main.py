@@ -9,8 +9,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from cpdrill.api.routers import exercises, judge, meta
+from cpdrill.api.routers import attempts, exercises, judge, meta
 from cpdrill.core.config import INSTALL_ROOT, Config, load_config
+from cpdrill.services.attempts import AttemptConflict, AttemptNotFound, InvalidAnswer
 from cpdrill.services.catalog import ExerciseNotFound
 from cpdrill.services.context import build_services
 from cpdrill.services.judging import TestNotFound, TestsNotBuilt
@@ -20,6 +21,9 @@ FRONTEND_DIST = INSTALL_ROOT / "frontend" / "dist"
 
 ERROR_STATUS: dict[type[Exception], int] = {
     ExerciseNotFound: 404,
+    AttemptNotFound: 404,
+    AttemptConflict: 409,
+    InvalidAnswer: 422,
     TestNotFound: 404,
     TestsNotBuilt: 409,
     LanguageUnavailable: 503,
@@ -29,7 +33,7 @@ ERROR_STATUS: dict[type[Exception], int] = {
 def create_app(config: Config | None = None, *, frontend: Path | None = FRONTEND_DIST) -> FastAPI:
     app = FastAPI(title="cpdrill", version="0.1.0")
     app.state.services = build_services(config if config is not None else load_config())
-    for router in (meta.router, exercises.router, judge.router):
+    for router in (meta.router, exercises.router, attempts.router, judge.router):
         app.include_router(router)
     for error, status in ERROR_STATUS.items():
         app.add_exception_handler(error, _handler(status))

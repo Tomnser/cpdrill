@@ -1,30 +1,73 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import type { ExerciseDetail, JudgeResult } from "../api/client";
-import { type JudgeAction, useExercise, useJudge } from "../api/queries";
+import type { AttemptView, ExerciseDetail, JudgeResult } from "../api/client";
+import { type JudgeAction, useAttempt, useAttemptActions, useExercise, useJudge } from "../api/queries";
 import { CodeEditor, type EditorHandle } from "../components/CodeEditor";
+import { DebriefPanel } from "../components/DebriefPanel";
+import { HintsPanel } from "../components/HintsPanel";
+import { ReasoningPanel } from "../components/ReasoningPanel";
 import { ResultsPanel } from "../components/ResultsPanel";
 import { Statement } from "../components/Statement";
+import { useDraftAutosave } from "../hooks/useDraftAutosave";
 import { toMarkers } from "../lib/markers";
+
+type Actions = ReturnType<typeof useAttemptActions>;
 
 export function ExercisePage() {
   const { exerciseId = "" } = useParams();
-  const { data, error, isPending } = useExercise(exerciseId);
-  if (isPending) return <p className="page-message">Loading…</p>;
+  const exercise = useExercise(exerciseId);
+  const attempt = useAttempt(exerciseId);
+  const actions = useAttemptActions(exerciseId);
+  // Per exercise: this page stays mounted while navigating between exercises.
+  const startRequested = useRef<string | null>(null);
+
+  // The first visit to an exercise opens its first attempt.
+  useEffect(() => {
+    if (attempt.data === null && startRequested.current !== exerciseId) {
+      startRequested.current = exerciseId;
+      actions.start.mutate();
+    }
+  }, [attempt.data, actions.start, exerciseId]);
+
+  const error = exercise.error ?? attempt.error ?? actions.start.error;
   if (error) return <p className="page-message error">{error.message}</p>;
-  return <Workspace key={data.id} exercise={data} />;
+  if (!exercise.data || !attempt.data) return <p className="page-message">Loading…</p>;
+  return <Workspace key={attempt.data.id} exercise={exercise.data} attempt={attempt.data} actions={actions} />;
 }
 
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
-function Workspace({ exercise }: { exercise: ExerciseDetail }) {
-  const [code, setCode] = useState(exercise.starter);
+type Tab = "results" | "reasoning" | "hints" | "debrief";
+
+const STATUS_LABEL: Record<AttemptView["status"], string> = {
+  locked: "Reasoning first",
+  active: "In progress",
+  solved: "Solved",
+  gave_up: "Gave up",
+};
+
+interface WorkspaceProps {
+  exercise: ExerciseDetail;
+  attempt: AttemptView;
+  actions: Actions;
+}
+
+function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
+  const [code, setCode] = useState(attempt.code);
+  const [tab, setTab] = useState<Tab>("results");
   // `run` numbers each judge call so the results panel starts fresh (rows open, no debug output).
   const [judged, setJudged] = useState<{ run: number; result: JudgeResult; code: string } | null>(null);
-  const judge = useJudge(exercise.id);
+  const judge = useJudge(exercise.id, attempt.id);
   const editor = useRef<EditorHandle | null>(null);
   const codeRef = useRef(code);
+  const locked = attempt.status === "locked";
+  const ended = attempt.ended_at !== null;
+  const busy = Object.values(actions).some((m) => m.isPending);
+  const actionError = Object.values(actions).find((m) => m.error)?.error;
+
+  useDraftAutosave(attempt.id, code, !locked);
+
   const updateCode = (next: string) => {
     codeRef.current = next;
     setCode(next);
@@ -32,14 +75,15 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
 
   const trigger = useCallback(
     (action: JudgeAction) => {
-      if (judge.isPending) return;
+      if (judge.isPending || locked) return;
       const submitted = codeRef.current;
+      setTab("results");
       judge.mutate(
         { action, code: submitted },
         { onSuccess: (result) => setJudged((prev) => ({ run: (prev?.run ?? 0) + 1, result, code: submitted })) },
       );
     },
-    [judge],
+    [judge, locked],
   );
 
   useEffect(() => {
@@ -66,51 +110,134 @@ function Workspace({ exercise }: { exercise: ExerciseDetail }) {
     editor.current?.focus();
   };
 
+  const answer = (question: number, value: { choice?: number; text?: string }) =>
+    actions.answer.mutate({ attemptId: attempt.id, question, ...value });
+
+  const giveUp = () => {
+    if (window.confirm("Give up this attempt? The debrief and reference solution will be shown.")) {
+      actions.giveUp.mutate(attempt.id, { onSuccess: () => setTab("debrief") });
+    }
+  };
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "results", label: "Results" },
+    ...(attempt.questions.length > 0 && !locked ? [{ id: "reasoning" as const, label: "Reasoning" }] : []),
+    ...(attempt.hints_total > 0 ? [{ id: "hints" as const, label: `Hints ${attempt.hints.length}/${attempt.hints_total}` }] : []),
+    { id: "debrief", label: "Debrief" },
+  ];
+
   return (
     <div className="workspace">
       <section className="pane statement-pane">
         <Statement exercise={exercise} />
       </section>
-      <section className="pane code-pane">
+      <section className={`pane code-pane ${tab === "debrief" ? "reading" : ""}`}>
         <div className="toolbar">
+          <span className={`status status-${attempt.status}`}>{STATUS_LABEL[attempt.status]}</span>
           <span className="dim small">{exercise.user_file}</span>
           <div className="spacer" />
           {judge.isPending && <span className="dim small">{judge.variables?.action === "submit" ? "Submitting…" : "Running…"}</span>}
-          <button type="button" onClick={() => trigger("run")} disabled={judge.isPending} title={`${MOD}Enter`}>
+          {ended ? (
+            <button type="button" onClick={() => actions.start.mutate()} disabled={busy}>
+              Practice again
+            </button>
+          ) : (
+            <button type="button" onClick={giveUp} disabled={busy}>
+              Give up
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Run"
+            onClick={() => trigger("run")}
+            disabled={judge.isPending || locked}
+            title={`${MOD}Enter`}
+          >
             Run <kbd>{MOD}↵</kbd>
           </button>
-          <button type="button" className="primary" onClick={() => trigger("submit")} disabled={judge.isPending} title={`${MOD}Shift+Enter`}>
+          <button
+            type="button"
+            className="primary"
+            aria-label="Submit"
+            onClick={() => trigger("submit")}
+            disabled={judge.isPending || locked}
+            title={`${MOD}Shift+Enter`}
+          >
             Submit <kbd>{MOD}⇧↵</kbd>
           </button>
         </div>
+        {actionError && <div className="action-error error">{actionError.message}</div>}
+        {attempt.status === "solved" && tab !== "debrief" && (
+          <div className="solved-banner">
+            Accepted. <button type="button" className="link-button" onClick={() => setTab("debrief")}>Open the debrief</button>
+          </div>
+        )}
         <div className="editor">
-          <CodeEditor
-            value={code}
-            onChange={updateCode}
-            markers={markers}
-            language={exercise.language}
-            onReady={(e) => (editor.current = e)}
-          />
+          {locked ? (
+            <div className="gate">
+              <h2>Before you code</h2>
+              <p className="dim">
+                Commit an answer to each question. Choice questions show the explanation once answered.
+              </p>
+              <ReasoningPanel attempt={attempt} onAnswer={answer} busy={busy} />
+              <button
+                type="button"
+                className="primary"
+                disabled={!attempt.gate_open || busy}
+                onClick={() => actions.unlock.mutate(attempt.id)}
+              >
+                Start coding
+              </button>
+            </div>
+          ) : (
+            <CodeEditor
+              value={code}
+              onChange={updateCode}
+              markers={markers}
+              language={exercise.language}
+              onReady={(e) => (editor.current = e)}
+            />
+          )}
         </div>
         <div className="tabs">
-          <div className="tab-bar">
-            <span className="tab active">Results</span>
+          <div className="tab-bar" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`tab ${tab === t.id ? "active" : ""}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
           <div className="tab-body">
-            {judge.error && <p className="error">{judge.error.message}</p>}
-            {judged ? (
-              <ResultsPanel
-                key={judged.run}
-                exerciseId={exercise.id}
-                result={judged.result}
-                code={judged.code}
-                onJump={jump}
-              />
-            ) : (
-              <p className="dim">
-                Run ({MOD}↵) judges the samples. Submit ({MOD}⇧↵) adds the hidden tests.
-              </p>
+            {tab === "results" && (
+              <>
+                {judge.error && <p className="error">{judge.error.message}</p>}
+                {judged ? (
+                  <ResultsPanel
+                    key={judged.run}
+                    attemptId={attempt.id}
+                    result={judged.result}
+                    code={judged.code}
+                    onJump={jump}
+                  />
+                ) : (
+                  <p className="dim">
+                    {locked
+                      ? "Answer the reasoning questions to unlock the editor."
+                      : `Run (${MOD}↵) judges the samples. Submit (${MOD}⇧↵) adds the hidden tests.`}
+                  </p>
+                )}
+              </>
             )}
+            {tab === "reasoning" && <ReasoningPanel attempt={attempt} onAnswer={answer} busy={busy} />}
+            {tab === "hints" && <HintsPanel attempt={attempt} onUnlock={() => actions.hint.mutate(attempt.id)} busy={busy} />}
+            {tab === "debrief" && <DebriefPanel attempt={attempt} onGiveUp={giveUp} busy={busy} />}
           </div>
         </div>
       </section>
