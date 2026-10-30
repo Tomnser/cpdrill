@@ -1,0 +1,24 @@
+# cpdrill configuration. `make setup` copies this file to config.toml (gitignored).
+# Every key is optional; the values below are the defaults.
+
+[paths]
+# Relative paths are resolved against the repository root.
+exercises = "exercises"
+data = "var"                # SQLite database and compiled-binary cache
+
+[cpp]
+# Leave unset to auto-detect the newest Homebrew g++-NN. Plain `g++` is never
+# used because on macOS it is Apple clang.
+# compiler = "/opt/homebrew/bin/g++-16"
+release_flags = ["-std=c++20", "-O2", "-Wall", "-Wextra", "-Wshadow"]
+debug_flags = [
+    "-std=c++20", "-O0", "-g",
+    "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer",
+    "-D_GLIBCXX_ASSERTIONS",    # bounds-checked operator[], erase(end()) etc. in libstdc++
+]
+# 256 MB main-thread stack, so deep recursion behaves like on a judge.
+link_flags = ["-Wl,-stack_size,0x10000000"]
+
+[judge]
+debug_time_factor = 5       # sanitizer runs get this many times the time limit
+cache_limit_mb = 500        # compiled binaries are evicted (oldest first) above this size

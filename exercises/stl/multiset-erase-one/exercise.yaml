@@ -1,0 +1,39 @@
+title: Open offers board
+difficulty: 2
+tags: [multiset, ordered-containers]
+technique: std::multiset
+target_minutes: 12
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "A multiset<int> ms holds {5, 5, 5, 7}. What does ms.erase(5) do?"
+      choices:
+        - "Removes one 5"
+        - "Removes all three 5s"
+        - "Removes the smallest element"
+        - "Does not compile: erase needs an iterator"
+      answer: 1
+      explain: "erase(key) removes every element equal to key and returns how many it removed. To remove one copy, erase an iterator: ms.erase(ms.find(5))."
+    - prompt: "ms does not contain 9. What happens on ms.erase(ms.find(9))?"
+      choices:
+        - "Nothing: erase ignores end()"
+        - "It throws std::out_of_range"
+        - "Undefined behaviour: erasing end() is not allowed"
+        - "It removes the largest element"
+      answer: 2
+      explain: "find returns end() when the key is missing, and erase(end()) is undefined behaviour. Check it != ms.end() first."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Which container keeps duplicates and gives the minimum and maximum in O(1)?"
+  - "Removing one copy and removing every copy are different erase overloads."
+  - "Look the value up with find, compare the iterator with end(), then erase that iterator. The extremes are *begin() and *rbegin()."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [duplicates], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

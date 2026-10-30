@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run the cpdrill CLI from anywhere: ./cpdrill new|build-tests|validate ...
+exec uv run --quiet --project "$(dirname "$0")/backend" cpdrill "$@"

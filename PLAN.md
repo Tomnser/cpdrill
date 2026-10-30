@@ -1,0 +1,279 @@
+# cpdrill — Implementation Plan
+
+Status: **approved 2026-10-30**. Milestone 1 (core engine) is done. Changes made during implementation are marked *(changed in M1)*.
+
+---
+
+## 0. Findings from probing this machine (2026-10-30)
+
+| Check | Result | Consequence |
+|---|---|---|
+| Arch | `arm64` (Apple Silicon) | — |
+| Homebrew GCC | `g++-16` (GCC 16.2.0) in `/opt/homebrew/bin` | Main compiler. `bits/stdc++.h` + `__gnu_pbds` compile and run. |
+| GCC `-fsanitize=address,undefined` | **Works.** A heap overflow gives a symbolized ASan report with `oob.cpp:2`. Signed overflow gives a UBSan report. | The debug run uses GCC. The clang fallback stays as the code path for machines where the probe fails. |
+| UBSan default behaviour | Prints the error, then **exits 0** | The debug profile adds `-fno-sanitize-recover=all` so that UB becomes RE. |
+| libstdc++ assertions (found in M1) | GCC 16 at `-O0` already aborts on `v[i]` out of range and `erase(end())` | The debug profile sets `-D_GLIBCXX_ASSERTIONS` explicitly. |
+| Apple clang ASan binary | **Hung** until my 15 s alarm killed it (this may be caused by the sandbox I ran in) | The startup probe runs a *buggy* program under a timeout and requires both a report and a nonzero exit. Compiling a clean program is not enough to pass the probe. |
+| Default macOS stack (8 MB) | Recursion of depth 2·10⁶ → **SIGSEGV** | Release and debug links add `-Wl,-stack_size,0x10000000` (256 MB), which matches judges whose stack limit is the memory limit. You can override it in config. A recursive DFS then fails because of a bug, not because of macOS. |
+| `uv` | **Not installed** | `make setup` checks for it and tells you to run `brew install uv`. I will not install it without asking. |
+| node / npm | v24.18 / 11.16 | OK |
+| Python | 3.12 at `/opt/homebrew/bin/python3.12` | uv uses it. |
+| Git | `SWERC/` is not a repo | Milestone 1 runs `git init`. |
+
+---
+
+## 1. Key decisions (with justification)
+
+1. **Persistence: plain `sqlite3`, not SQLModel.** The schema is small and stable. Explicit SQL is easy to read and test, and it passes `mypy --strict` without plugin issues. SQLModel would add a second model system next to the Pydantic DTOs. All SQL lives in `db/` repository modules that return frozen Pydantic models. Migrations are numbered `.sql` files tracked with `PRAGMA user_version`.
+2. **SRS: SM-2 (Anki-style, 4 grades), not FSRS.** FSRS only beats SM-2 when its parameters are fitted to hundreds of reviews. With one user and about 30 cards there is too little data to fit them. The four auto-derived grades (again/hard/good/easy) map directly onto SM-2. The scheduler is a single pure function `schedule(card, grade, today) -> card`. It is fully unit-tested.
+3. **Stress progress: polling (`GET /api/stress/{job}` every ~300 ms), not websockets.** One user, one job at a time. Polling has no connection state and is easy to test.
+4. **CE parsing: regex on GCC/clang text diagnostics** (`-fno-diagnostics-color`). Both compilers print `file:line:col: error|warning|note: msg`. GCC's JSON/SARIF formats are GCC-only and have changed between versions.
+5. **Function exercises need no line remapping.** The user's code is written to its own file `user.cpp`, which `harness.cpp` `#include`s, so the compiler already reports `user.cpp:LINE`. Diagnostics whose location is in `harness.cpp` (for example a wrong signature) are attached to line 1 and labelled "harness". No line arithmetic is needed.
+6. **Frontend types are generated from FastAPI's OpenAPI schema** (`openapi-typescript`, `make api-types`). The backend's Pydantic DTOs are the single source of truth, and the TS client cannot drift from them.
+7. **Data lives in the repo:** `var/cpdrill.db` and `var/cache/` (gitignored), configurable in `config.toml`.
+8. **Generated hidden tests are not committed** *(changed in M1)*. A max-size test is several MB, so committing them for ~28 exercises would add 100+ MB to git. `tests/hidden/gen-*` is gitignored and rebuilt deterministically by `make build-tests` (part of `make setup`), using fixed seeds and `random.Random(seed)` in `gen.py`. Hand-written `edge-*` tests and their outputs are committed.
+9. **Answers are enforced server-side.** The API does not send any of these until they are allowed: MC answer indices and `explain`, hidden test data, `debrief.md`, the reference solution, the technique and tags of a disguised exercise. Locally this is honour-system anyway, but enforcing it on the server keeps the UI honest and simple.
+
+---
+
+## 2. Architecture
+
+```
+            ┌────────────── frontend (React/TS/Vite) ──────────────┐
+            │ pages · components · generated API client (OpenAPI)  │
+            └───────────────────────────┬──────────────────────────┘
+                                        │ HTTP JSON (127.0.0.1)
+┌───────────────────────────── backend/cpdrill ─────────────────────────────┐
+│ api/       thin routers: parse DTO → call services → return DTO          │
+│ services/  use-case orchestration (attempt lifecycle, submit, drill…)    │
+│              ↓ uses core (pure/engine)        ↓ uses db (persistence)     │
+│ core/      schema · loader · languages · runner · checkers · judge ·     │
+│            stress · srs · grading · review · library_export · config     │
+│ db/        the only module importing sqlite3                             │
+└──────────────────────────────────────────────────────────────────────────┘
+                     exercises/  (data only: yaml, md, cpp, py)
+```
+
+**Layering rules (enforced by an AST-based import test in pytest, `tests/unit/test_layering.py`):**
+- `core/` imports neither `fastapi` nor `db/`. It is pure logic plus the subprocess engine.
+- `db/` imports `core.schema` types only.
+- `services/` is the only layer that combines `core` and `db`. I added it to your layout so that `api/` really contains no business logic. For example, "end the attempt, derive the grade, update the SRS card" must live somewhere that is neither a router nor `core`.
+- `api/` imports `services/` and DTOs only.
+- Nothing outside `exercises/` refers to a specific exercise id.
+
+### Engine pipeline
+
+```
+Exercise + user code
+  → Language.build(BuildRequest{sources, profile}) → BuildResult{ok, artifact, diagnostics[], compiler, flags, cached}
+  → for each TestCase: runner.run(cmd, stdin, time_limit) → RunResult{stdout, stderr, exit_code, signal, wall_ms, cpu_ms, peak_rss, timed_out}
+  → checkers.check(spec, input, expected, actual) → CheckResult{ok, message}
+  → judge: RunResult + CheckResult → TestVerdict{AC|WA|TLE|RE}; CE short-circuits
+```
+
+- **Runner:** creates a fresh `tempfile.TemporaryDirectory`, starts the process with `subprocess.Popen(..., start_new_session=True)`, and waits on stdin/stdout via `communicate(timeout=...)`. On timeout it calls `os.killpg(pgid, SIGKILL)`. `os.wait4` returns the rusage, which gives CPU time and peak RSS (macOS reports `ru_maxrss` in bytes). Output is capped at 64 MB; above that the verdict is "output limit".
+- **TLE** means CPU time > `time_ms` *(changed in M1 from wall time)*. CPU time stays stable while `validate` runs exercises in parallel. A wall-clock hard kill at `2 × time_ms + 500 ms` stops programs that sleep or hang. The debug profile multiplies the limit by `debug_time_factor` (default 5).
+- **Memory: best-effort, stated honestly.** macOS does not enforce `RLIMIT_AS`. The app reports the peak RSS of each test and shows a **"⚠ exceeded memory limit (advisory)"** badge when `peak_rss > memory_mb`. It never sets an MLE verdict. This is written in the UI tooltip, `AUTHORING.md` and `CLAUDE.md`.
+- **Binary cache:** the key is `sha256(language id, compiler path + --version, flags, every source file's name+bytes)`. Binaries go in `var/cache/bin/<key>`. "Run", then "Submit" on the same code reuses the binary. The cache uses LRU eviction above 500 MB.
+- **Toolchain detection (once at startup, `core/languages/cpp.py`):**
+  1. If `config.toml` sets `cpp.compiler`, use it. Otherwise glob `$(brew --prefix)/bin/g++-[0-9]*` and pick the highest version. `g++` and `c++` are never used.
+  2. Sanitizer probe: compile a program with a known heap overflow using `-fsanitize=address,undefined`, run it with a 10 s timeout, and require exit ≠ 0 and `AddressSanitizer` in stderr. If GCC fails the probe, run the same probe with `clang++` and `-I runtime/include`. If both fail, the debug run is disabled and the UI says why.
+  3. If no GCC is found, use clang++ + shim for both profiles and show a persistent UI banner ("no GCC; `__gnu_pbds` unavailable"). An exercise that uses pbds then fails `validate` with a compile error.
+  - The result is a `Toolchain` model exposed at `GET /api/toolchain`. Every BuildResult records the compiler and flags it used, and the Results tab shows them.
+- **Profiles:**
+  - `release`: `-std=c++20 -O2 -Wall -Wextra -Wshadow` + stack flag
+  - `debug`: `-std=c++20 -O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS` + stack flag. The assertions catch `v[i]` out of range and `erase(end())` with a readable message. GCC 16 enables them by default at `-O0`, but setting the flag explicitly makes this independent of the GCC version., env `ASAN_OPTIONS=detect_leaks=0:abort_on_error=0`, `UBSAN_OPTIONS=print_stacktrace=1`
+- **Checkers:** `exact` (byte-equal after normalizing trailing whitespace per line and trailing newlines), `tokens` (whitespace-split equality), `float:EPS` (tokens; numeric tokens match if abs **or** relative error ≤ EPS), `custom`. `custom` runs `python checker.py <input> <expected> <actual>` with the uv venv interpreter: exit 0 = AC, 1 = WA, stdout = message, anything else is a checker error and is shown as an internal error, never as WA.
+- **Stress:** loops `gen.py <seed> <stress.gen_args...>` → brute (release build) → user (release build) → checker, and stops at the first mismatch, TLE or RE. Runs in a background thread. Jobs are kept in an in-memory registry with progress, plus a cancel flag.
+- **Languages are plugins:** `Language` is a `typing.Protocol` with `id`, `display_name`, `source_ext`, `status() -> ToolchainStatus` and `build(request) -> BuildResult`. The `BuildResult` carries the run command and its environment. File names come from the extension: `starter<ext>`, `harness<ext>`, and `main<ext>` or `user<ext>` for the user's code. Reference programs (`solution.cpp`, `brute.cpp`) are always C++. `python.py` implements the protocol: `build` raises `NotImplementedError` and `status()` reports it as unavailable. The registry assigns it into a `list[Language]`, so mypy proves it conforms. Test data is stdin/stdout only, so tests are shared across languages.
+
+---
+
+## 3. File tree
+
+```
+SWERC/                              (repo root = the cpdrill app)
+  Makefile                          setup · dev · run · build · build-tests · validate · test · lint · typecheck · check · api-types
+  cpdrill                           wrapper script: runs the CLI from any directory
+  config.example.toml               copied to config.toml (gitignored) by `make setup`
+  PLAN.md  CLAUDE.md  AUTHORING.md  README.md
+  .claude/skills/new-exercise/SKILL.md
+  runtime/include/bits/stdc++.h     shim: every standard header, used only with clang
+  var/                              gitignored: cpdrill.db, cache/bin/
+  backend/
+    pyproject.toml                  uv project; ruff, mypy, pytest config; `cpdrill` console script
+    cpdrill/
+      __init__.py
+      main.py                       FastAPI app factory; serves frontend/dist in `run` mode
+      cli.py                        typer: new · build-tests · validate · serve
+      core/
+        config.py                   Settings (Pydantic) loaded from config.toml
+        schema.py                   Exercise yaml models
+        exercise.py                 loaded Exercise (spec + folder), file-name conventions
+        loader.py                   discover + validate → Registry
+        tests_io.py                 TestCase discovery (sample/hidden/custom)
+        scaffold.py · testgen.py · validate.py   logic behind `cpdrill new | build-tests | validate`
+        languages/{base.py,cpp.py,python.py,registry.py}
+        diagnostics.py              compiler-output → Diagnostic[] parser
+        runner.py                   sandbox dir, timeouts, killpg, rusage
+        checkers.py
+        judge.py                    run a test set → JudgeReport
+        stress.py
+        srs.py                      SM-2, pure
+        grading.py                  attempt facts → Grade, pure
+        drill.py                    queue selection, pure
+        review.py                   prompt building, response schema, API call
+        library_export.py           Markdown + LaTeX notebook rendering, pure
+        prompts/review.md           editable prompt template
+        templates/new_exercise/     scaffolding for `cpdrill new` (common/ + stdio/ or function/)
+      db/
+        connection.py  migrations/0001_init.sql
+        attempts.py  submissions.py  drafts.py  srs.py  library.py  custom_tests.py  reviews.py  drills.py  stats.py
+      services/
+        exercises.py                list/filters/status, disguise redaction
+        attempts.py                 start/unlock/reasoning/hints/give-up/finish → SRS
+        judging.py                  run/submit/debug-run orchestration
+        stress.py  drills.py  library.py  reviews.py  stats.py
+      api/
+        dto.py                      request/response models
+        routers/{exercises,attempts,judge,stress,drills,library,reviews,stats,toolchain}.py
+    tests/
+      unit/        test_schema, test_loader, test_checkers, test_diagnostics, test_srs, test_grading, test_drill, test_library_export, test_review_prompt, test_layering
+      engine/      test_runner (TLE/RE/killpg/large output), test_cpp_toolchain, test_judge, test_stress   (marked `needs_compiler`)
+      api/         end-to-end flows with TestClient + temp DB + fixture exercises
+      fixtures/exercises/…          tiny exercises used by tests (not shown in the app)
+  frontend/
+    package.json  vite.config.ts  tsconfig.json  eslint config
+    src/
+      api/{schema.d.ts (generated), client.ts}
+      pages/{ExerciseList,Exercise,Dashboard,Drill,DrillSummary,Library,Stats}.tsx
+      components/
+        editor/{CodeEditor,DiffView,markers.ts}
+        exercise/{Statement,ReasoningGate,HintsTab,ResultsTab,DebriefTab,ReviewTab,StressTab,Timer}.tsx
+        common/…
+      hooks/{useAttempt,useShortcuts,useDraftAutosave}.ts
+  exercises/
+    basics/<id>/…   stl/<id>/…   algorithms/<id>/…
+```
+
+**Libraries.** Backend: fastapi, uvicorn, pydantic v2, pyyaml, typer, anthropic; dev: ruff, mypy, pytest, import-linter. Frontend: react, react-router, @tanstack/react-query, @monaco-editor/react (editor, diff view, and `monaco.editor.colorize` for highlighting in the library, so no second highlighter), react-markdown + remark-math + rehype-katex, openapi-typescript; dev: vitest, eslint.
+
+**`make dev`** runs uvicorn `--reload` on 127.0.0.1:8000 and Vite on 127.0.0.1:5173 (which proxies `/api`). **`make run`** builds the frontend and runs uvicorn serving `frontend/dist`. Both bind only to `127.0.0.1`.
+
+---
+
+## 4. Exercise schema (final)
+
+Folder name = `id`; parent folder = `track`. If the YAML repeats them they must match. Every field except `title` and `technique` has a default.
+
+```yaml
+id: dsu-online-connectivity        # default: folder name
+title: Online connectivity queries # required
+track: algorithms                  # default: parent folder; basics | stl | algorithms
+kind: stdio                        # stdio | function            default stdio
+difficulty: 2                      # 1–5                         default 2
+tags: [dsu, graphs]                # default []
+technique: Disjoint Set Union      # required (shown on debrief, used for stats)
+reveal_technique: true             # default true
+target_minutes: 15                 # default by track: basics 5, stl 10, algorithms 20
+limits: { time_ms: 1000, memory_mb: 256 }   # defaults 1000 / 256 (memory advisory)
+checker: exact                     # exact | tokens | float:<eps> | custom    default tokens
+srs: true                          # default: true for stl/algorithms, false for basics
+function:                          # required iff kind: function
+  signature: "long long range_sum(const vector<long long>& pre, int l, int r)"
+reasoning:                         # default: no gate
+  require_before_coding: true      # default false
+  questions:
+    - prompt: "Amortized cost per operation with both optimizations?"
+      choices: ["O(log n)", "O(α(n))", "O(√n)", "O(1) worst case"]
+      answer: 1                    # 0-based
+      explain: "Path compression + union by size gives inverse-Ackermann amortized."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints: ["…", "…"]                  # default []
+library: { name: DSU, section: data-structures }   # optional
+tests:
+  generate:                        # used by `cpdrill build-tests`; optional
+    - { args: [small], count: 15 } # gen.py <seed> small
+    - { args: [max],   count: 4 }
+stress:                            # optional; requires gen.py + brute.cpp
+  generator: gen.py                # default gen.py
+  brute: brute.cpp                 # default brute.cpp
+  gen_args: [small]                # default []
+  iterations: 300                  # default 300
+```
+
+Validation inside the schema (Pydantic validators): every question has exactly one of `choices`+`answer` or `free_text`, and `answer` is in range. `checker: custom` ⇒ `checker.py` exists. `kind: function` ⇒ `function`, `harness.cpp` and `starter.cpp` exist (without a starter the signature could not match the harness). `stress` ⇒ both files exist. `reveal_technique: false` ⇒ the title contains neither the technique name nor any tag (catches accidental leaks).
+
+**Tests folder:**
+- `tests/sample/NN.in/.out`: hand-written and shown in the statement.
+- `tests/hidden/`: hand-written edge cases `edge-*.in` (their `.out` is filled in by `build-tests`) plus generated `gen-*.in/.out`. `build-tests` deletes and regenerates only `gen-*`, with deterministic seeds (`seed = index`), so the hidden set is reproducible. `gen-*` files are gitignored (see §1.8).
+- With no argument, `cpdrill build-tests` and `cpdrill validate` process every exercise. An argument is either a path or `<track>/<id>`.
+- `cpdrill new` scaffolds a working a+b example marked `CPDRILL-PLACEHOLDER`. `validate` fails until every marker has been removed, so a scaffold cannot be committed by accident.
+
+**Function exercises:** `harness.cpp` starts with `#include <bits/stdc++.h>`, `using namespace std;`, `#include "user.cpp"`, so the user's file can contain just the function. The app renders `function.signature` above the statement, so statements refer to it rather than repeating it.
+
+---
+
+## 5. Domain model (DB)
+
+- `attempts(id, exercise_id, mode practice|review|drill, drill_id?, started_at, unlocked_at?, ended_at?, outcome ac|gave_up|timeout|null, hints_used, failed_submits, first_submit_ac, choice_perm json, grade?)`
+- `reasoning_answers(attempt_id, q_index, choice?, correct?, text?)` · `hint_unlocks(attempt_id, hint_index, at)`
+- `submissions(id, attempt_id, kind run|submit|debug, code, compiler, flags, verdict, created_at)` · `test_results(submission_id, test_name, group, verdict, wall_ms, peak_rss)`
+- `drafts(exercise_id, attempt_id, code, updated_at)`
+- `srs_cards(exercise_id PK, ease, interval_days, reps, lapses, due)` · `srs_log(…)`
+- `library_entries(id, section, name, UNIQUE(section,name))` · `library_versions(entry_id, version, code, exercise_id, created_at)`
+- `custom_tests(id, exercise_id, input, expected, source stress|manual, seed?)`
+- `ai_reviews(id, attempt_id, submission_id, mode socratic|full, model, response json, created_at)`
+- `drills(id, filter json, count, minutes_each, started_at, ended_at)` · `drill_items(drill_id, pos, exercise_id, attempt_id)`
+
+**Attempt lifecycle:** an attempt is created when you open an exercise and none is active. It is *unlocked* when the gate is passed (or immediately when there is no gate), and that starts the timer. It ends on AC (`outcome=ac`) or give-up (`gave_up`). For SRS exercises, ending the attempt derives the grade and updates the card in the same DB transaction.
+
+**Grading** (`core/grading.py`, pure; the first matching rule wins, checked from worst to best):
+1. gave up / timeout → **again** (the debrief can only be opened after AC or give-up; before AC, "Debrief" *is* give up, with a confirmation)
+2. ≥2 hints **or** ≥2 failed submits → **hard**
+3. first submit AC **and** 0 hints **and** elapsed ≤ target → **easy**
+4. otherwise (≤1 hint, or over time, or 1 failed submit) → **good**
+
+Your spec does not say where exactly 1 failed submit with 0 hints goes. I put it under "good". "Failed submit" means a Submit with a non-AC verdict, CE included. Runs never count.
+
+**Run / Submit:** Run = sample + your custom tests (full data shown). Submit = sample + hidden. Hidden WA shows "failed hidden test #k (input: N lines, B bytes)". RE shows the signal name (`SIGSEGV`, `SIGABRT`, `SIGFPE`…) and a "Re-run with sanitizers" button. That button runs the debug profile on the failing test only and shows the sanitizer stderr.
+
+---
+
+## 6. Feature notes
+
+- **Reasoning gate:** the server stores the choice permutation per attempt (identity in practice, shuffled in review). MC answers are checked server-side, and `explain` is returned only after you commit an answer. MC correctness is logged and shown in stats but does not change the SRS grade (your grading rules don't mention it).
+- **Disguised exercises:** until the exercise is solved or given up, the list and the page hide `technique` and `tags`, and tag filters skip it. The list's "disguised" filter still works.
+- **Blank rewrite (review of an `algorithms` exercise):** empty editor, previous drafts and submissions hidden, the library page and the "save to library" action blocked while the review attempt is active, gate shown again with shuffled choices. Reviews of `stl` exercises open the starter (not your old draft).
+- **Timer:** wall clock from unlock to AC, shown in the header. Elapsed times are stored on the attempt.
+- **Drill:** filter by track and/or tags, plus a count and minutes per exercise. Exercises are ordered due first, then unsolved, then least recently practised, randomly within each group. The countdown hitting 0 ends the attempt with `timeout` and moves to the next exercise. You can also skip, which counts as give up. The summary shows solved count, times and the verdict sequence for each exercise.
+- **Library:** "Save to library" appears on AC when `library` is set and adds a new version. The page lists entries grouped by section, with highlighting, a copy button and version history. Export (pure functions, unit-tested): one Markdown file and one LaTeX file (`article`, two-column landscape, `\small` + `listings` monospace, section → `\section`, entry → `\subsection`), downloaded from the page.
+- **Stress tab:** start/cancel, progress bar (`i / N`). On a mismatch it shows the seed, the input, brute vs your output with a diff, and an "Add as custom test" button.
+- **AI review:** hidden when `ANTHROPIC_API_KEY` is unset. Model from config (default `claude-sonnet-5-5`). The prompt template is `core/prompts/review.md`, with mode-specific sections. The response is constrained to a JSON schema (sections: `summary`, `issues[{region, question|explanation, severity}]`, `complexity`, `edge_cases`, `idioms`, `speed_tips`) and parsed with Pydantic. In Socratic mode the schema has no code fields, and the server rejects responses that contain a fenced code block, so leaks are blocked structurally as well as by the prompt. Reviews are stored in `ai_reviews`. Before milestone 6 I'll check the current SDK structured-output API.
+- **Dashboard / stats:** due today, upcoming (next 7 days), per-track and per-tag progress, streak (consecutive local days with at least one AC), median solve time per technique (all AC attempts). List filters: track, tag, difficulty, status (new / attempted / solved / due), disguised.
+
+---
+
+## 7. Milestones
+
+Each milestone ends with `make validate`, `make test`, `make lint` and `make typecheck` green, followed by a commit.
+
+1. **Core engine.** `git init`, uv project, config, schema, loader, C++ language (detection, sanitizer probe, shim, stack flag), diagnostics parser, runner, checkers, judge, binary cache, Python stub, CLI `new`/`build-tests`/`validate`, layering test, pytest suite, 3 seed exercises (basics: prefix sums [function], stl: multiset erase-one, algorithms: DSU).
+2. **UI skeleton.** Vite app, OpenAPI type generation, exercise list, exercise page (statement with KaTeX, Monaco), Run/Submit + shortcuts, Results tab with diff, hidden-test summary, RE signal, CE markers, debug re-run.
+3. **Reasoned flow.** DB + migrations, attempts, reasoning gate, hints, give up, debrief (side-by-side diff with the reference), draft autosave.
+4. **SRS + blank rewrite + timer + drill + dashboard.**
+5. **Template library + export, stress testing + custom tests.**
+6. **AI review.**
+7. **The other 25 seed exercises** (6 basics, 10 stl, 12 algorithms in total), `AUTHORING.md`, `.claude/skills/new-exercise/SKILL.md`, `CLAUDE.md`.
+
+Every algorithms exercise ships with `gen.py` + `brute.cpp` and hidden tests that include max-size and overflow cases. Planned disguised exercises (4 of 12): two-pointers, binary search on the answer, Kruskal, LIS.
+
+---
+
+## 8. Known limitations (documented, not hidden)
+
+- Memory limit is advisory on macOS (see §2).
+- Time is wall-clock on a laptop. Judges are usually slower, so aim for a margin.
+- The clang fallback cannot provide `__gnu_pbds`.
+- Restrictions in blank rewrite and the disguise are enforced by the local server, which is honour-system protection, not security.

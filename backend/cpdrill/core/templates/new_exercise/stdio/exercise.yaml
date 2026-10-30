@@ -1,0 +1,32 @@
+# CPDRILL-PLACEHOLDER: scaffolded by `cpdrill new`. Replace the example content in every
+# file, then delete this line. `cpdrill validate` fails while this marker remains.
+# Field reference: AUTHORING.md. Commented-out keys show their defaults.
+title: Sum of two numbers
+technique: 64-bit arithmetic
+kind: stdio
+# difficulty: 2                 # 1-5
+tags: []
+# reveal_technique: true        # false = disguised; the title must not name technique or tags
+# target_minutes: 20            # track default: basics 5, stl 10, algorithms 20
+# limits: { time_ms: 1000, memory_mb: 256 }
+# checker: tokens               # exact | tokens | float:1e-6 | custom (add checker.py)
+# srs: true                     # track default: false for basics, true otherwise
+# reasoning:
+#   require_before_coding: true
+#   questions:
+#     - prompt: "Which integer type holds the answer?"
+#       choices: ["int", "long long", "double"]
+#       answer: 1                 # 0-based index into choices
+#       explain: "2·10^18 needs 64 bits; double loses precision above 2^53."
+#     - prompt: "In one or two sentences: what is your plan?"
+#       free_text: true
+hints:
+  - "How large can the sum be? Which type holds it?"
+# library: { name: Name in the notebook, section: data-structures }
+tests:
+  generate:                       # `cpdrill build-tests` runs gen.py <seed> <args...>
+    - { args: [small], count: 5 }
+    - { args: [max], count: 5 }
+stress:                           # brute.cpp vs the candidate on gen.py inputs
+  gen_args: [small]
+  iterations: 50

@@ -1,0 +1,8 @@
+title: Fixture sum
+technique: Arithmetic
+limits: { time_ms: 500, memory_mb: 16 }
+tests:
+  generate:
+    - { args: [], count: 3 }
+stress:
+  iterations: 20

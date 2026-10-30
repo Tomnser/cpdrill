@@ -1,0 +1,38 @@
+title: Server cluster links
+difficulty: 2
+tags: [dsu, graphs]
+technique: Disjoint Set Union
+target_minutes: 15
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Amortized cost per operation with both optimizations?"
+      choices: ["O(log n)", "O(α(n))", "O(√n)", "O(1) worst case"]
+      answer: 1
+      explain: "Path compression + union by size gives inverse-Ackermann amortized time, which is at most 4 for any realistic n."
+    - prompt: "link u v is called when u and v are already in the same cluster. What must happen to the stored sizes?"
+      choices:
+        - "Nothing: the call must be a no-op"
+        - "The root's size doubles"
+        - "The size of u's root increases by 1"
+      answer: 0
+      explain: "If find(u) == find(v), merging would add the component's size to itself. Return early."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "What does each cluster need to remember about itself?"
+  - "Two optimizations make find() almost constant. Which ones?"
+  - "Union by size: attach the root of the smaller cluster under the root of the larger one, and only when the two roots differ."
+library:
+  name: DSU
+  section: data-structures
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 3 }
+    - { args: [chain], count: 1 }
+    - { args: [chainrev], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

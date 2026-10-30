@@ -1,0 +1,21 @@
+title: Range sums on a fixed array
+kind: function
+difficulty: 1
+tags: [prefix-sums, arrays]
+technique: Prefix sums
+target_minutes: 8
+limits: { time_ms: 1000 }
+function:
+  signature: "vector<long long> range_sums(const vector<int>& a, const vector<pair<int, int>>& queries)"
+hints:
+  - "With up to 2·10^5 queries, each one must cost O(1). What can you precompute once?"
+  - "Let pre[i] be the sum of the first i elements. Which two values of pre give a[l..r]?"
+  - "Use pre of size n+1 with pre[0] = 0; the 1-indexed range [l, r] is pre[r] - pre[l-1]. Which type must pre have?"
+tests:
+  generate:
+    - { args: [small], count: 6 }
+    - { args: [max], count: 2 }
+    - { args: [extreme], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 200
