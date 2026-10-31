@@ -52,5 +52,16 @@ def user_filename(kind: Kind, ext: str) -> str:
     return f"{'user' if kind is Kind.FUNCTION else 'main'}{ext}"
 
 
+def blank_rewrite_code(spec: ExerciseSpec) -> str:
+    """What the editor starts with in a review attempt (PLAN.md §6, blank rewrite).
+
+    stdio exercises start empty. Function exercises get only the signature with an empty body,
+    built from `exercise.yaml` rather than `starter.cpp`, so nothing the starter explains leaks.
+    """
+    if spec.function is None:
+        return ""
+    return f"{spec.function.signature} {{\n}}\n"
+
+
 def harness_filename(ext: str) -> str:
     return f"{Role.HARNESS.value}{ext}"

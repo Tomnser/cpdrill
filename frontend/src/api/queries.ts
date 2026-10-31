@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type AttemptView, type JudgeResult, unwrap } from "./client";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type AttemptView, type DrillRequest, type DrillView, type JudgeResult, unwrap } from "./client";
 
 export function useToolchain() {
   return useQuery({
@@ -26,6 +26,14 @@ export function useExercise(exerciseId: string) {
 
 const attemptKey = (exerciseId: string) => ["attempt", exerciseId];
 
+/** Ending an attempt changes progress, due dates, the dashboard and the drill around it. */
+function invalidateProgress(client: QueryClient, exerciseId: string) {
+  void client.invalidateQueries({ queryKey: ["exercise", exerciseId] });
+  void client.invalidateQueries({ queryKey: ["exercises"] });
+  void client.invalidateQueries({ queryKey: ["dashboard"] });
+  void client.invalidateQueries({ queryKey: ["drill"] });
+}
+
 export function useAttempt(exerciseId: string) {
   return useQuery({
     queryKey: attemptKey(exerciseId),
@@ -46,10 +54,7 @@ function useAttemptMutation<Vars>(exerciseId: string, call: (vars: Vars) => Prom
     mutationFn: call,
     onSuccess: (attempt) => {
       client.setQueryData(attemptKey(exerciseId), attempt);
-      if (attempt.ended_at !== null) {
-        void client.invalidateQueries({ queryKey: ["exercise", exerciseId] });
-        void client.invalidateQueries({ queryKey: ["exercises"] });
-      }
+      if (attempt.ended_at !== null) invalidateProgress(client, exerciseId);
     },
   });
 }
@@ -116,8 +121,7 @@ export function useJudge(exerciseId: string, attemptId: number) {
       // A submit is logged on the attempt and an accepted one ends it.
       if (action === "submit") {
         void client.invalidateQueries({ queryKey: attemptKey(exerciseId) });
-        void client.invalidateQueries({ queryKey: ["exercise", exerciseId] });
-        void client.invalidateQueries({ queryKey: ["exercises"] });
+        invalidateProgress(client, exerciseId);
       }
     },
   });
@@ -133,4 +137,57 @@ export function useDebugRun(attemptId: number) {
     mutationFn: ({ code, target }) =>
       unwrap(api.POST("/api/attempts/{attempt_id}/debug", { ...attemptPath(attemptId), body: { code, ...target } })),
   });
+}
+
+export function useDashboard() {
+  return useQuery({
+    queryKey: ["dashboard"],
+    queryFn: () => unwrap(api.GET("/api/dashboard")),
+  });
+}
+
+export function useActiveDrill() {
+  return useQuery({
+    queryKey: ["drill", "active"],
+    queryFn: () => unwrap(api.GET("/api/drills/active")),
+  });
+}
+
+export function useDrill(drillId: number) {
+  return useQuery({
+    queryKey: ["drill", drillId],
+    queryFn: () => unwrap(api.GET("/api/drills/{drill_id}", { params: { path: { drill_id: drillId } } })),
+  });
+}
+
+/** Drill changes start, end or time out attempts, so every attempt view is refetched. */
+function useDrillMutation<Vars>(call: (vars: Vars) => Promise<DrillView>) {
+  const client = useQueryClient();
+  return useMutation<DrillView, Error, Vars>({
+    mutationFn: call,
+    onSuccess: (drill) => {
+      client.setQueryData(["drill", drill.id], drill);
+      void client.invalidateQueries({ queryKey: ["drill", "active"] });
+      void client.invalidateQueries({ queryKey: ["attempt"] });
+      void client.invalidateQueries({ queryKey: ["exercises"] });
+      void client.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+export type DrillAction = "next" | "skip" | "end";
+
+const DRILL_PATHS = {
+  next: "/api/drills/{drill_id}/next",
+  skip: "/api/drills/{drill_id}/skip",
+  end: "/api/drills/{drill_id}/end",
+} as const;
+
+export function useDrillActions() {
+  return {
+    start: useDrillMutation<DrillRequest>((body) => unwrap(api.POST("/api/drills", { body }))),
+    step: useDrillMutation<{ drillId: number; action: DrillAction }>(({ drillId, action }) =>
+      unwrap(api.POST(DRILL_PATHS[action], { params: { path: { drill_id: drillId } } })),
+    ),
+  };
 }

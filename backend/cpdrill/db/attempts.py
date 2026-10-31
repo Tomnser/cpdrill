@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-Outcome = Literal["ac", "gave_up"]
+Outcome = Literal["ac", "gave_up", "timeout"]
 
 
 @dataclass(frozen=True)
@@ -15,10 +15,14 @@ class AttemptRow:
     id: int
     exercise_id: str
     mode: str
+    drill_id: int | None
     started_at: str
     unlocked_at: str | None
+    deadline_at: str | None
     ended_at: str | None
     outcome: Outcome | None
+    elapsed_ms: int | None
+    grade: str | None
     choice_order: list[list[int]]
 
 
@@ -39,11 +43,22 @@ def insert(
     started_at: str,
     unlocked_at: str | None,
     choice_order: list[list[int]],
+    drill_id: int | None = None,
+    deadline_at: str | None = None,
 ) -> AttemptRow:
     cursor = conn.execute(
-        "INSERT INTO attempts (exercise_id, mode, started_at, unlocked_at, choice_order)"
-        " VALUES (?, ?, ?, ?, ?)",
-        (exercise_id, mode, started_at, unlocked_at, json.dumps(choice_order)),
+        "INSERT INTO attempts"
+        " (exercise_id, mode, drill_id, started_at, unlocked_at, deadline_at, choice_order)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            exercise_id,
+            mode,
+            drill_id,
+            started_at,
+            unlocked_at,
+            deadline_at,
+            json.dumps(choice_order),
+        ),
     )
     row = get(conn, _lastrowid(cursor))
     assert row is not None
@@ -68,17 +83,33 @@ def set_unlocked(conn: sqlite3.Connection, attempt_id: int, at: str) -> None:
     )
 
 
-def end(conn: sqlite3.Connection, attempt_id: int, outcome: Outcome, at: str) -> None:
+def end(
+    conn: sqlite3.Connection,
+    attempt_id: int,
+    outcome: Outcome,
+    at: str,
+    elapsed_ms: int | None = None,
+) -> bool:
+    """Finish an open attempt; False if it had already ended."""
+    cursor = conn.execute(
+        "UPDATE attempts SET ended_at = ?, outcome = ?, elapsed_ms = ?"
+        " WHERE id = ? AND ended_at IS NULL",
+        (at, outcome, elapsed_ms, attempt_id),
+    )
+    return cursor.rowcount == 1
+
+
+def attach_to_drill(
+    conn: sqlite3.Connection, attempt_id: int, drill_id: int, deadline_at: str
+) -> None:
     conn.execute(
-        "UPDATE attempts SET ended_at = ?, outcome = ? WHERE id = ? AND ended_at IS NULL",
-        (at, outcome, attempt_id),
+        "UPDATE attempts SET drill_id = ?, deadline_at = ? WHERE id = ? AND ended_at IS NULL",
+        (drill_id, deadline_at, attempt_id),
     )
 
 
-def revealed_exercise_ids(conn: sqlite3.Connection) -> set[str]:
-    """Exercises with a finished attempt: their disguised technique may be shown."""
-    rows = conn.execute("SELECT DISTINCT exercise_id FROM attempts WHERE ended_at IS NOT NULL")
-    return {str(row["exercise_id"]) for row in rows}
+def set_grade(conn: sqlite3.Connection, attempt_id: int, grade: str) -> None:
+    conn.execute("UPDATE attempts SET grade = ? WHERE id = ?", (grade, attempt_id))
 
 
 def answers(conn: sqlite3.Connection, attempt_id: int) -> list[AnswerRow]:
@@ -133,10 +164,14 @@ def _attempt(row: sqlite3.Row) -> AttemptRow:
         id=row["id"],
         exercise_id=row["exercise_id"],
         mode=row["mode"],
+        drill_id=row["drill_id"],
         started_at=row["started_at"],
         unlocked_at=row["unlocked_at"],
+        deadline_at=row["deadline_at"],
         ended_at=row["ended_at"],
         outcome=row["outcome"],
+        elapsed_ms=row["elapsed_ms"],
+        grade=row["grade"],
         choice_order=json.loads(row["choice_order"]),
     )
 

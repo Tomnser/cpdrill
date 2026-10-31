@@ -58,6 +58,17 @@ export function ExerciseListPage() {
           <option value="disguised">Disguised only</option>
           <option value="revealed">Technique shown</option>
         </select>
+        <select
+          value={filter.status}
+          onChange={(e) => set({ status: e.target.value as ExerciseFilter["status"] })}
+          aria-label="Status"
+        >
+          <option value="">Any status</option>
+          <option value="new">New</option>
+          <option value="attempted">Attempted</option>
+          <option value="solved">Solved</option>
+          <option value="due">Due for review</option>
+        </select>
         <span className="count">
           {shown.length} of {exercises.length}
         </span>
@@ -70,6 +81,7 @@ export function ExerciseListPage() {
             <th>Kind</th>
             <th>Difficulty</th>
             <th>Technique</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -97,6 +109,10 @@ export function ExerciseListPage() {
                     ))}
                   </>
                 )}
+              </td>
+              <td>
+                <span className={`progress progress-${e.status}`}>{e.status}</span>
+                {e.due && <span className="due-badge">due</span>}
               </td>
             </tr>
           ))}

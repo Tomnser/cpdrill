@@ -13,6 +13,15 @@ make run          # build the frontend, serve everything from :8000 → http://1
 make check        # ruff, mypy --strict, pytest, frontend typecheck/lint/vitest, validate
 ```
 
+Pages: the **dashboard** (`/`: due reviews, the next 7 days, progress, streak, median solve
+times), the **exercise list** (`/exercises`, filterable by status including "due"), and **drill**
+(`/drill`: a timed run of several exercises, due reviews first).
+
+Reviews: exercises with `srs: true` are scheduled with SM-2 from an automatic grade (give up or
+time out → again; ≥2 hints or ≥2 failed submits → hard; first submit AC with no hints within the
+target time → easy; otherwise good). Opening a due exercise starts a **blank rewrite**: an empty
+editor (or only the function signature), shuffled reasoning choices, previous code hidden.
+
 Shortcuts on an exercise page: `Cmd+Enter` runs the samples, and `Cmd+Shift+Enter` submits
 (samples, then hidden tests). On a runtime error, **Re-run with sanitizers** builds with
 `-O0 -g -fsanitize=address,undefined` and shows the report.

@@ -1,5 +1,7 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { ToolchainBanner } from "./components/ToolchainBanner";
+import { DashboardPage } from "./pages/DashboardPage";
+import { DrillPage, DrillSetupPage } from "./pages/DrillPage";
 import { ExerciseListPage } from "./pages/ExerciseListPage";
 import { ExercisePage } from "./pages/ExercisePage";
 
@@ -11,14 +13,23 @@ export function App() {
           cpdrill
         </Link>
         <nav>
-          <Link to="/">Exercises</Link>
+          <NavLink to="/" end>
+            Dashboard
+          </NavLink>
+          <NavLink to="/exercises" end>
+            Exercises
+          </NavLink>
+          <NavLink to="/drill">Drill</NavLink>
         </nav>
         <ToolchainBanner />
       </header>
       <main className="app-main">
         <Routes>
-          <Route path="/" element={<ExerciseListPage />} />
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/exercises" element={<ExerciseListPage />} />
           <Route path="/exercises/:exerciseId" element={<ExercisePage />} />
+          <Route path="/drill" element={<DrillSetupPage />} />
+          <Route path="/drill/:drillId" element={<DrillPage />} />
           <Route path="*" element={<p className="page-message">Page not found.</p>} />
         </Routes>
       </main>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -25,10 +26,27 @@ def write_exercise(root: Path, track: str, exercise_id: str, yaml_text: str) -> 
     return folder
 
 
-def make_client(root: Path, exercises: Path, frontend: Path | None = None) -> TestClient:
+class FakeClock:
+    """A settable clock. It starts at local noon, so local dates do not depend on the time zone."""
+
+    def __init__(self, start: datetime | None = None) -> None:
+        self.now = start if start is not None else datetime(2026, 3, 2, 12, 0).astimezone()
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+def make_client(
+    root: Path, exercises: Path, frontend: Path | None = None, clock: FakeClock | None = None
+) -> TestClient:
     """An API client on its own data directory (fresh database, fresh build cache)."""
     config = Config(root=root, paths=PathsConfig(exercises=exercises))
-    return TestClient(create_app(config, frontend=frontend))
+    if clock is None:
+        return TestClient(create_app(config, frontend=frontend))
+    return TestClient(create_app(config, frontend=frontend, clock=clock))
 
 
 def call(client: TestClient, method: str, path: str, expect: int = 200, **body: Any) -> Any:

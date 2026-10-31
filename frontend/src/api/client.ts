@@ -13,6 +13,11 @@ export type Verdict = Schemas["Verdict"];
 export type AttemptView = Schemas["AttemptView"];
 export type QuestionView = Schemas["QuestionView"];
 export type DebriefView = Schemas["DebriefView"];
+export type DrillRequest = Schemas["DrillRequest"];
+export type DrillView = Schemas["DrillView"];
+export type DrillItemView = Schemas["DrillItemView"];
+export type DashboardView = Schemas["DashboardView"];
+export type Track = Schemas["Track"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 

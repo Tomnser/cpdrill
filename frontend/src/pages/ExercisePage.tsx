@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import type { AttemptView, ExerciseDetail, JudgeResult } from "../api/client";
 import { type JudgeAction, useAttempt, useAttemptActions, useExercise, useJudge } from "../api/queries";
+import { AttemptTimer } from "../components/AttemptTimer";
 import { CodeEditor, type EditorHandle } from "../components/CodeEditor";
 import { DebriefPanel } from "../components/DebriefPanel";
 import { HintsPanel } from "../components/HintsPanel";
@@ -16,24 +17,46 @@ type Actions = ReturnType<typeof useAttemptActions>;
 
 export function ExercisePage() {
   const { exerciseId = "" } = useParams();
+  return <ExerciseSession exerciseId={exerciseId} />;
+}
+
+interface SessionProps {
+  exerciseId: string;
+  /** Inside a drill: the drill's attempt, which must be shown (never a new one). */
+  drillAttemptId?: number;
+}
+
+/** An exercise with its current attempt: the statement, the editor and the tabs below it. */
+export function ExerciseSession({ exerciseId, drillAttemptId }: SessionProps) {
   const exercise = useExercise(exerciseId);
   const attempt = useAttempt(exerciseId);
   const actions = useAttemptActions(exerciseId);
   // Per exercise: this page stays mounted while navigating between exercises.
   const startRequested = useRef<string | null>(null);
 
-  // The first visit to an exercise opens its first attempt.
+  // No current attempt: the first visit, or a due review whose finished attempt is hidden.
+  // The server picks the mode (review when due, else practice).
   useEffect(() => {
-    if (attempt.data === null && startRequested.current !== exerciseId) {
+    if (drillAttemptId === undefined && attempt.data === null && startRequested.current !== exerciseId) {
       startRequested.current = exerciseId;
       actions.start.mutate();
     }
-  }, [attempt.data, actions.start, exerciseId]);
+  }, [attempt.data, actions.start, exerciseId, drillAttemptId]);
 
   const error = exercise.error ?? attempt.error ?? actions.start.error;
   if (error) return <p className="page-message error">{error.message}</p>;
-  if (!exercise.data || !attempt.data) return <p className="page-message">Loading…</p>;
-  return <Workspace key={attempt.data.id} exercise={exercise.data} attempt={attempt.data} actions={actions} />;
+  // A cached attempt from before the drill may show until the refetch lands.
+  const stale = drillAttemptId !== undefined && attempt.data?.id !== drillAttemptId;
+  if (!exercise.data || !attempt.data || stale) return <p className="page-message">Loading…</p>;
+  return (
+    <Workspace
+      key={attempt.data.id}
+      exercise={exercise.data}
+      attempt={attempt.data}
+      actions={actions}
+      inDrill={drillAttemptId !== undefined}
+    />
+  );
 }
 
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
@@ -46,12 +69,15 @@ const STATUS_LABEL: Record<AttemptView["status"], string> = {
   active: "In progress",
   solved: "Solved",
   gave_up: "Gave up",
+  timeout: "Time's up",
 };
 
 interface WorkspaceProps {
   exercise: ExerciseDetail;
   attempt: AttemptView;
   actions: Actions;
+  /** The drill bar handles skipping and moving on. */
+  inDrill: boolean;
 }
 
 /** The editor's starting content: the server draft, unless the local mirror is newer. */
@@ -65,7 +91,7 @@ function initialCode(attempt: AttemptView): string {
   return chosen.code;
 }
 
-function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
+function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
   const [code, setCode] = useState(() => initialCode(attempt));
   const [tab, setTab] = useState<Tab>("results");
   // `run` numbers each judge call so the results panel starts fresh (rows open, no debug output).
@@ -146,12 +172,18 @@ function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
       <section className={`pane code-pane ${tab === "debrief" ? "reading" : ""}`}>
         <div className="toolbar">
           <span className={`status status-${attempt.status}`}>{STATUS_LABEL[attempt.status]}</span>
+          {attempt.blank_rewrite && (
+            <span className="mode-badge" title="Review: previous code is hidden and the choices are shuffled">
+              Review
+            </span>
+          )}
           <span className="dim small">{exercise.user_file}</span>
+          <AttemptTimer attempt={attempt} />
           <div className="spacer" />
           {judge.isPending && <span className="dim small">{judge.variables?.action === "submit" ? "Submitting…" : "Running…"}</span>}
-          {ended ? (
+          {inDrill ? null : ended ? (
             <button type="button" onClick={() => actions.start.mutate()} disabled={busy}>
-              Practice again
+              {exercise.due ? "Start review" : "Practice again"}
             </button>
           ) : (
             <button type="button" onClick={giveUp} disabled={busy}>
@@ -179,6 +211,13 @@ function Workspace({ exercise, attempt, actions }: WorkspaceProps) {
           </button>
         </div>
         {actionError && <div className="action-error error">{actionError.message}</div>}
+        {attempt.blank_rewrite && !ended && (
+          <div className="review-banner">
+            Review: write it from scratch.{" "}
+            {exercise.kind === "function" ? "Only the signature is given; " : "The editor starts empty; "}
+            your previous code stays hidden until this attempt ends.
+          </div>
+        )}
         {attempt.status === "solved" && tab !== "debrief" && (
           <div className="solved-banner">
             Accepted. <button type="button" className="link-button" onClick={() => setTab("debrief")}>Open the debrief</button>

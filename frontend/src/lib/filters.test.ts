@@ -11,12 +11,14 @@ const exercise = (id: string, over: Partial<ExerciseSummary> = {}): ExerciseSumm
   disguised: false,
   tags: [],
   technique: "X",
+  status: "new",
+  due: false,
   ...over,
 });
 
 const list = [
-  exercise("dsu", { tags: ["dsu", "graphs"] }),
-  exercise("ms", { track: "stl", difficulty: 1, tags: ["multiset"] }),
+  exercise("dsu", { tags: ["dsu", "graphs"], status: "solved", due: true }),
+  exercise("ms", { track: "stl", difficulty: 1, tags: ["multiset"], status: "attempted" }),
   exercise("secret", { disguised: true, technique: null }),
 ];
 
@@ -32,6 +34,10 @@ describe("applyFilter", () => {
     expect(ids({ difficulty: "2" })).toEqual(["dsu", "secret"]);
     expect(ids({ disguise: "disguised" })).toEqual(["secret"]);
     expect(ids({ disguise: "revealed", difficulty: "2" })).toEqual(["dsu"]);
+    expect(ids({ status: "new" })).toEqual(["secret"]);
+    expect(ids({ status: "attempted" })).toEqual(["ms"]);
+    expect(ids({ status: "solved" })).toEqual(["dsu"]);
+    expect(ids({ status: "due" })).toEqual(["dsu"]);
   });
 });
 

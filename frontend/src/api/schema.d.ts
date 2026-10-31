@@ -263,6 +263,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Drill
+         * @description Pick the queue and start its first exercise. Only one drill runs at a time.
+         */
+        post: operations["start_drill_api_drills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drills/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Drill */
+        get: operations["active_drill_api_drills_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drills/{drill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Drill */
+        get: operations["get_drill_api_drills__drill_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drills/{drill_id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Exercise
+         * @description Move on once the current exercise is solved, given up or past its deadline.
+         */
+        post: operations["next_exercise_api_drills__drill_id__next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drills/{drill_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Exercise
+         * @description Give up the current exercise and move on.
+         */
+        post: operations["skip_exercise_api_drills__drill_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drills/{drill_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Drill */
+        post: operations["end_drill_api_drills__drill_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -280,19 +408,33 @@ export interface components {
             id: number;
             /** Exercise Id */
             exercise_id: string;
-            /** Mode */
-            mode: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "practice" | "review" | "drill";
+            /** Blank Rewrite */
+            blank_rewrite: boolean;
             /**
              * Status
              * @enum {string}
              */
-            status: "locked" | "active" | "solved" | "gave_up";
+            status: "locked" | "active" | "solved" | "gave_up" | "timeout";
             /** Started At */
             started_at: string;
             /** Unlocked At */
             unlocked_at: string | null;
             /** Ended At */
             ended_at: string | null;
+            /** Deadline At */
+            deadline_at: string | null;
+            /** Drill Id */
+            drill_id: number | null;
+            /** Elapsed Ms */
+            elapsed_ms: number | null;
+            /** Target Minutes */
+            target_minutes: number;
+            grade: components["schemas"]["Grade"] | null;
             /** Gate Required */
             gate_required: boolean;
             /** Gate Open */
@@ -321,6 +463,34 @@ export interface components {
              * @default cpp
              */
             language?: string;
+        };
+        /** DashboardView */
+        DashboardView: {
+            /** Today */
+            today: string;
+            /** Due */
+            due: components["schemas"]["DueView"][];
+            /** Upcoming */
+            upcoming: components["schemas"]["DayCount"][];
+            /** Tracks */
+            tracks: components["schemas"]["ProgressCount"][];
+            /** Tags */
+            tags: components["schemas"]["ProgressCount"][];
+            /** Streak Days */
+            streak_days: number;
+            /** Techniques */
+            techniques: components["schemas"]["TechniqueTime"][];
+            /** Reasoning Correct */
+            reasoning_correct: number;
+            /** Reasoning Answered */
+            reasoning_answered: number;
+        };
+        /** DayCount */
+        DayCount: {
+            /** Date */
+            date: string;
+            /** Count */
+            count: number;
         };
         /** DebriefView */
         DebriefView: {
@@ -373,6 +543,85 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** DrillItemView */
+        DrillItemView: {
+            /** Pos */
+            pos: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Title */
+            title: string;
+            track: components["schemas"]["Track"] | null;
+            /** Attempt Id */
+            attempt_id: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "locked" | "active" | "solved" | "gave_up" | "timeout";
+            /** Started At */
+            started_at: string | null;
+            /** Deadline At */
+            deadline_at: string | null;
+            /** Elapsed Ms */
+            elapsed_ms: number | null;
+            /** Verdicts */
+            verdicts: components["schemas"]["Verdict"][];
+        };
+        /** DrillRequest */
+        DrillRequest: {
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks?: components["schemas"]["Track"][];
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
+            /**
+             * Count
+             * @default 5
+             */
+            count?: number;
+            /**
+             * Minutes Each
+             * @default 15
+             */
+            minutes_each?: number;
+        };
+        /** DrillView */
+        DrillView: {
+            /** Id */
+            id: number;
+            /** Tracks */
+            tracks: string[];
+            /** Tags */
+            tags: string[];
+            /** Minutes Each */
+            minutes_each: number;
+            /** Started At */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Current */
+            current: number | null;
+            /** Items */
+            items: components["schemas"]["DrillItemView"][];
+            /** Solved */
+            solved: number;
+        };
+        /** DueView */
+        DueView: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Title */
+            title: string;
+            track: components["schemas"]["Track"];
+            /** Due */
+            due: string;
+        };
         /** ExerciseDetail */
         ExerciseDetail: {
             /** Id */
@@ -389,6 +638,13 @@ export interface components {
             tags: string[];
             /** Technique */
             technique: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "attempted" | "solved";
+            /** Due */
+            due: boolean;
             /** Statement */
             statement: string;
             /** Signature */
@@ -433,7 +689,19 @@ export interface components {
             tags: string[];
             /** Technique */
             technique: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "attempted" | "solved";
+            /** Due */
+            due: boolean;
         };
+        /**
+         * Grade
+         * @enum {string}
+         */
+        Grade: "again" | "hard" | "good" | "easy";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -487,6 +755,17 @@ export interface components {
             /** Note */
             note: string;
         };
+        /** ProgressCount */
+        ProgressCount: {
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Attempted */
+            attempted: number;
+            /** Solved */
+            solved: number;
+        };
         /** QuestionView */
         QuestionView: {
             /** Index */
@@ -521,6 +800,15 @@ export interface components {
             input: string;
             /** Output */
             output: string;
+        };
+        /** TechniqueTime */
+        TechniqueTime: {
+            /** Technique */
+            technique: string;
+            /** Solves */
+            solves: number;
+            /** Median Ms */
+            median_ms: number;
         };
         /**
          * TestGroup
@@ -1036,6 +1324,203 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_drill_api_drills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrillRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_drill_api_drills_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"] | null;
+                };
+            };
+        };
+    };
+    get_drill_api_drills__drill_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_exercise_api_drills__drill_id__next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_exercise_api_drills__drill_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_drill_api_drills__drill_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dashboard_api_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardView"];
                 };
             };
         };

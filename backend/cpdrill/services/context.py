@@ -9,9 +9,12 @@ from cpdrill.core.config import Config
 from cpdrill.core.languages.base import Language
 from cpdrill.core.languages.registry import build_languages
 from cpdrill.db.database import Database
-from cpdrill.services.attempts import AttemptService, Clock, utc_now
+from cpdrill.services.attempts import AttemptService
 from cpdrill.services.catalog import Catalog
+from cpdrill.services.clock import Clock, utc_now
+from cpdrill.services.drills import DrillService
 from cpdrill.services.judging import JudgingService
+from cpdrill.services.stats import StatsService
 
 DATABASE_FILE = "cpdrill.db"
 
@@ -23,11 +26,16 @@ class Services:
     languages: Mapping[str, Language]
     attempts: AttemptService
     judging: JudgingService
+    stats: StatsService
+    drills: DrillService
 
 
 def build_services(config: Config, clock: Clock = utc_now) -> Services:
     catalog = Catalog(config.exercises_dir)
     languages = build_languages(config)
-    attempts = AttemptService(Database(config.data_dir / DATABASE_FILE), catalog, clock)
+    db = Database(config.data_dir / DATABASE_FILE)
+    attempts = AttemptService(db, catalog, clock)
     judging = JudgingService(attempts, languages, config.judge)
-    return Services(config, catalog, languages, attempts, judging)
+    stats = StatsService(db, catalog, clock)
+    drills = DrillService(db, catalog, attempts, stats, clock)
+    return Services(config, catalog, languages, attempts, judging, stats, drills)

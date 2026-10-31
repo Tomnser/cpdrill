@@ -9,11 +9,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from cpdrill.api.routers import attempts, exercises, judge, meta
+from cpdrill.api.routers import attempts, drills, exercises, judge, meta, stats
 from cpdrill.core.config import INSTALL_ROOT, Config, load_config
 from cpdrill.services.attempts import AttemptConflict, AttemptNotFound, InvalidAnswer
 from cpdrill.services.catalog import ExerciseNotFound
+from cpdrill.services.clock import Clock, utc_now
 from cpdrill.services.context import build_services
+from cpdrill.services.drills import DrillConflict, DrillNotFound, NoMatchingExercises
 from cpdrill.services.judging import TestNotFound, TestsNotBuilt
 from cpdrill.services.languages import LanguageUnavailable
 
@@ -27,13 +29,22 @@ ERROR_STATUS: dict[type[Exception], int] = {
     TestNotFound: 404,
     TestsNotBuilt: 409,
     LanguageUnavailable: 503,
+    DrillNotFound: 404,
+    DrillConflict: 409,
+    NoMatchingExercises: 422,
 }
 
 
-def create_app(config: Config | None = None, *, frontend: Path | None = FRONTEND_DIST) -> FastAPI:
+def create_app(
+    config: Config | None = None,
+    *,
+    frontend: Path | None = FRONTEND_DIST,
+    clock: Clock = utc_now,
+) -> FastAPI:
     app = FastAPI(title="cpdrill", version="0.1.0")
-    app.state.services = build_services(config if config is not None else load_config())
-    for router in (meta.router, exercises.router, attempts.router, judge.router):
+    app.state.services = build_services(config if config is not None else load_config(), clock)
+    routers = (meta, exercises, attempts, judge, drills, stats)
+    for router in (module.router for module in routers):
         app.include_router(router)
     for error, status in ERROR_STATUS.items():
         app.add_exception_handler(error, _handler(status))

@@ -45,10 +45,18 @@ class Database:
         conn = self._connect()
         try:
             conn.execute("PRAGMA journal_mode = WAL")
+            # Off while migrating, so that rebuilding a table (create, copy, drop, rename) does
+            # not cascade the drop; the result is checked before committing instead.
+            conn.execute("PRAGMA foreign_keys = OFF")
             current = conn.execute("PRAGMA user_version").fetchone()[0]
             for version, script in pending_migrations(current):
-                # executescript commits first; the version bump runs inside the same script.
-                conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {version};\nCOMMIT;")
+                # executescript commits first; the version bump runs inside the same transaction.
+                conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {version};")
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    conn.rollback()
+                    raise RuntimeError(f"migration {version} breaks foreign keys: {violations}")
+                conn.commit()
         finally:
             conn.close()
 

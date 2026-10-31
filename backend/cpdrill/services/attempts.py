@@ -1,27 +1,40 @@
-"""The attempt lifecycle: open → (gate) → coding → AC or give up.
+"""The attempt lifecycle: open → (gate) → coding → AC, give up or timeout.
 
 An attempt is locked while its reasoning gate is unanswered, active while coding, and ends on
-an accepted Submit or an explicit give-up. Only then do the debrief, the reference solution and
-a disguised technique become visible.
+an accepted Submit, an explicit give-up, or (drill attempts) when its deadline passes. Only then
+do the debrief, the reference solution and a disguised technique become visible.
+
+Ending an attempt derives its review grade and, for `srs: true` exercises, reschedules the
+exercise's SRS card in the same transaction.
+
+Modes:
+- practice: the starter file and the gate in authored order.
+- review: started instead of practice when an SRS exercise is due. Blank rewrite: the editor
+  starts empty (stdio) or with the bare signature (function), and choices are shuffled.
+- drill: started by a drill, with a deadline; otherwise like practice.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import UTC, datetime
+import random
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from cpdrill.core.exercise import DEBRIEF, Exercise, Role
+from cpdrill.core import grading, srs
+from cpdrill.core.exercise import DEBRIEF, Exercise, Role, blank_rewrite_code
 from cpdrill.core.judge import Verdict
 from cpdrill.core.languages.cpp import CppLanguage
 from cpdrill.core.reasoning import choice_order, displayed_order, gate_is_open
 from cpdrill.core.schema import ChoiceQuestion, Question
 from cpdrill.db import attempts, drafts, submissions
-from cpdrill.db.attempts import AnswerRow, AttemptRow
+from cpdrill.db import srs as cards
+from cpdrill.db.attempts import AnswerRow, AttemptRow, Outcome
 from cpdrill.db.database import Connection, Database
 from cpdrill.services.catalog import Catalog
+from cpdrill.services.clock import Clock, elapsed_ms, local_date, stamp, utc_now
 from cpdrill.services.views import (
     AnswerRequest,
+    AttemptMode,
     AttemptStatus,
     AttemptView,
     DebriefView,
@@ -29,15 +42,11 @@ from cpdrill.services.views import (
     QuestionView,
 )
 
-PRACTICE = "practice"
+PRACTICE: AttemptMode = "practice"
+REVIEW: AttemptMode = "review"
+DRILL: AttemptMode = "drill"
 STARTER_EXT = CppLanguage.source_ext
 """Starter code shown in a new attempt; per-language starters arrive with the Python track."""
-
-Clock = Callable[[], datetime]
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class AttemptNotFound(Exception):
@@ -65,15 +74,23 @@ class AttemptService:
     # --- queries -------------------------------------------------------------------------------
 
     def current(self, exercise_id: str) -> AttemptView | None:
-        """The open attempt, else the most recent finished one, else None."""
+        """The open attempt, else the most recent finished one, else None.
+
+        None also when the exercise is due for review and its latest attempt is finished: the
+        finished attempt must not be shown, and `start` then opens a blank-rewrite review.
+        """
         exercise = self._catalog.get(exercise_id)
         with self._db.transaction() as conn:
             row = attempts.latest(conn, exercise_id)
-            return None if row is None else self._view(conn, row, exercise)
+            if row is None:
+                return None
+            row = self._expire(conn, row, exercise)
+            if row.ended_at is not None and self._is_due(conn, exercise):
+                return None
+            return self._view(conn, row, exercise)
 
-    def revealed_exercises(self) -> set[str]:
-        with self._db.transaction() as conn:
-            return attempts.revealed_exercise_ids(conn)
+    def today(self) -> date:
+        return local_date(self._clock())
 
     def debrief(self, attempt_id: int) -> DebriefView:
         with self._db.transaction() as conn:
@@ -94,22 +111,14 @@ class AttemptService:
     # --- commands ------------------------------------------------------------------------------
 
     def start(self, exercise_id: str) -> AttemptView:
+        """A new attempt: a review if the exercise is due, else practice."""
         exercise = self._catalog.get(exercise_id)
         with self._db.transaction() as conn:
             latest = attempts.latest(conn, exercise_id)
-            if latest is not None and latest.ended_at is None:
+            if latest is not None and self._expire(conn, latest, exercise).ended_at is None:
                 raise AttemptConflict(f"attempt {latest.id} on {exercise_id} is still open")
-            now = self._now()
-            gated = exercise.spec.reasoning.require_before_coding
-            row = attempts.insert(
-                conn,
-                exercise_id=exercise_id,
-                mode=PRACTICE,
-                started_at=now,
-                unlocked_at=None if gated else now,
-                choice_order=choice_order(exercise.spec, rng=None),
-            )
-            return self._view(conn, row, exercise)
+            mode = REVIEW if self._is_due(conn, exercise) else PRACTICE
+            return self._view(conn, self.open_in(conn, exercise, mode), exercise)
 
     def answer(self, attempt_id: int, question: int, request: AnswerRequest) -> AttemptView:
         with self._db.transaction() as conn:
@@ -175,7 +184,7 @@ class AttemptService:
         with self._db.transaction() as conn:
             row, exercise = self._load(conn, attempt_id)
             self._require_open(row)
-            attempts.end(conn, attempt_id, "gave_up", self._now())
+            self.end_in(conn, row, exercise, "gave_up", self._now())
             return self._view(conn, _reload(conn, attempt_id), exercise)
 
     def save_draft(self, attempt_id: int, code: str) -> None:
@@ -203,7 +212,11 @@ class AttemptService:
         verdict: Verdict,
         compiler: str,
     ) -> None:
-        """Log a judge call; an accepted Submit ends an open attempt as solved."""
+        """Log a judge call; an accepted Submit ends an open attempt as solved.
+
+        The deadline is checked when judging starts (`exercise_for_judging`), so a submit that
+        began in time still counts if it finishes after the deadline.
+        """
         with self._db.transaction() as conn:
             now = self._now()
             submissions.insert(
@@ -217,19 +230,103 @@ class AttemptService:
                 at=now,
             )
             if kind == "submit" and verdict is Verdict.AC:
-                attempts.end(conn, attempt_id, "ac", now)
+                row, exercise = self._load(conn, attempt_id, expire=False)
+                self.end_in(conn, row, exercise, "ac", now)
+
+    # --- used by drills, inside their own transaction ------------------------------------------
+
+    def open_in(
+        self,
+        conn: Connection,
+        exercise: Exercise,
+        mode: AttemptMode,
+        *,
+        drill_id: int | None = None,
+        minutes: int | None = None,
+    ) -> AttemptRow:
+        """Insert a new attempt; `minutes` gives it a deadline."""
+        moment = self._clock()
+        now = stamp(moment)
+        gated = exercise.spec.reasoning.require_before_coding
+        # Review attempts shuffle the choices so that their position is not memorised.
+        rng = random.Random() if mode == REVIEW else None
+        return attempts.insert(
+            conn,
+            exercise_id=exercise.id,
+            mode=mode,
+            started_at=now,
+            unlocked_at=None if gated else now,
+            choice_order=choice_order(exercise.spec, rng=rng),
+            drill_id=drill_id,
+            deadline_at=None if minutes is None else stamp(moment + timedelta(minutes=minutes)),
+        )
+
+    def end_in(
+        self, conn: Connection, row: AttemptRow, exercise: Exercise, outcome: Outcome, at: str
+    ) -> None:
+        """Finish an open attempt, grade it and, for SRS exercises, reschedule the card."""
+        elapsed = elapsed_ms(row.unlocked_at, at)
+        if not attempts.end(conn, row.id, outcome, at, elapsed):
+            return
+        submits = [s for s in submissions.for_attempt(conn, row.id) if s.kind == "submit"]
+        grade = grading.grade(
+            grading.AttemptFacts(
+                outcome=outcome,
+                hints_used=attempts.unlocked_hints(conn, row.id),
+                failed_submits=sum(s.verdict != Verdict.AC for s in submits),
+                first_submit_ac=bool(submits) and submits[0].verdict == Verdict.AC,
+                elapsed_ms=elapsed,
+                target_minutes=exercise.spec.target_minutes,
+            )
+        )
+        attempts.set_grade(conn, row.id, grade.value)
+        if not exercise.spec.srs:
+            return
+        today = local_date(at)
+        stored = cards.get(conn, exercise.id)
+        card = srs.schedule(None if stored is None else _card(stored), grade, today)
+        saved = cards.CardRow(
+            exercise_id=exercise.id,
+            ease=card.ease,
+            interval_days=card.interval_days,
+            reps=card.reps,
+            lapses=card.lapses,
+            due=card.due.isoformat(),
+        )
+        cards.save(conn, saved)
+        cards.log(conn, saved, attempt_id=row.id, grade=grade.value, reviewed_on=today.isoformat())
+
+    def expire_in(self, conn: Connection, row: AttemptRow) -> AttemptRow:
+        return self._expire(conn, row, self._catalog.get(row.exercise_id))
 
     # --- helpers -------------------------------------------------------------------------------
 
     def _now(self) -> str:
-        # Milliseconds: the browser compares the draft's save time with its local copy.
-        return self._clock().isoformat(timespec="milliseconds")
+        return stamp(self._clock())
 
-    def _load(self, conn: Connection, attempt_id: int) -> tuple[AttemptRow, Exercise]:
+    def _load(
+        self, conn: Connection, attempt_id: int, *, expire: bool = True
+    ) -> tuple[AttemptRow, Exercise]:
         row = attempts.get(conn, attempt_id)
         if row is None:
             raise AttemptNotFound(f"attempt {attempt_id}")
-        return row, self._catalog.get(row.exercise_id)
+        exercise = self._catalog.get(row.exercise_id)
+        return (self._expire(conn, row, exercise) if expire else row), exercise
+
+    def _expire(self, conn: Connection, row: AttemptRow, exercise: Exercise) -> AttemptRow:
+        """End an open attempt whose deadline has passed, as a timeout at the deadline."""
+        if row.ended_at is not None or row.deadline_at is None:
+            return row
+        if self._clock() < datetime.fromisoformat(row.deadline_at):
+            return row
+        self.end_in(conn, row, exercise, "timeout", row.deadline_at)
+        return _reload(conn, row.id)
+
+    def _is_due(self, conn: Connection, exercise: Exercise) -> bool:
+        if not exercise.spec.srs:
+            return False
+        card = cards.get(conn, exercise.id)
+        return card is not None and date.fromisoformat(card.due) <= self.today()
 
     @staticmethod
     def _require_open(row: AttemptRow) -> None:
@@ -247,16 +344,28 @@ class AttemptService:
         answers = {a.question: a for a in attempts.answers(conn, row.id)}
         history = submissions.for_attempt(conn, row.id)
         submits = [s for s in history if s.kind == "submit"]
-        starter = exercise.source(Role.STARTER, STARTER_EXT)
+        blank = row.mode == REVIEW
         draft = drafts.get(conn, row.id)
+        if draft is not None:
+            code = draft.code
+        elif blank:
+            code = blank_rewrite_code(spec)
+        else:
+            code = _starter(exercise.source(Role.STARTER, STARTER_EXT))
         return AttemptView(
             id=row.id,
             exercise_id=row.exercise_id,
-            mode=row.mode,
+            mode=_mode(row.mode),
+            blank_rewrite=blank,
             status=_status(row),
             started_at=row.started_at,
             unlocked_at=row.unlocked_at,
             ended_at=row.ended_at,
+            deadline_at=row.deadline_at,
+            drill_id=row.drill_id,
+            elapsed_ms=row.elapsed_ms,
+            target_minutes=spec.target_minutes,
+            grade=None if row.grade is None else grading.Grade(row.grade),
             gate_required=spec.reasoning.require_before_coding,
             gate_open=gate_is_open(spec, set(answers)),
             questions=[
@@ -265,7 +374,7 @@ class AttemptService:
             ],
             hints=spec.hints[: attempts.unlocked_hints(conn, row.id)],
             hints_total=len(spec.hints),
-            code=draft.code if draft is not None else _starter(starter),
+            code=code,
             draft_saved_at=draft.updated_at if draft is not None else None,
             submits=len(submits),
             failed_submits=sum(s.verdict != Verdict.AC for s in submits),
@@ -281,7 +390,25 @@ def _status(row: AttemptRow) -> AttemptStatus:
         return "solved"
     if row.outcome == "gave_up":
         return "gave_up"
+    if row.outcome == "timeout":
+        return "timeout"
     return "locked" if row.unlocked_at is None else "active"
+
+
+def _mode(mode: str) -> AttemptMode:
+    if mode == REVIEW:
+        return REVIEW
+    return DRILL if mode == DRILL else PRACTICE
+
+
+def _card(row: cards.CardRow) -> srs.Card:
+    return srs.Card(
+        ease=row.ease,
+        interval_days=row.interval_days,
+        reps=row.reps,
+        lapses=row.lapses,
+        due=date.fromisoformat(row.due),
+    )
 
 
 def _stored_order(row: AttemptRow, question: int) -> list[int]:
