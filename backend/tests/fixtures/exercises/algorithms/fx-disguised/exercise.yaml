@@ -3,3 +3,4 @@ technique: Prefix sums
 tags: [prefix-sums]
 reveal_technique: false
 limits: { time_ms: 500, memory_mb: 16 }
+library: { name: Prefix table, section: range-queries }

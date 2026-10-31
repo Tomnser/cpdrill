@@ -68,6 +68,11 @@ class SampleView(BaseModel):
     output: str
 
 
+class LibraryRef(BaseModel):
+    section: str
+    name: str
+
+
 class ExerciseDetail(ExerciseSummary):
     statement: str
     signature: str | None
@@ -80,6 +85,10 @@ class ExerciseDetail(ExerciseSummary):
     target_minutes: int
     samples: list[SampleView]
     hidden_count: int
+    library: LibraryRef | None
+    """Where an accepted solution can be saved; withheld while the technique is."""
+    stress_iterations: int | None
+    """Set when the exercise can be stress tested (gen.py + brute force)."""
 
 
 AttemptStatus = Literal["locked", "active", "solved", "gave_up", "timeout"]
@@ -165,7 +174,7 @@ class CodeRequest(BaseModel):
 
 
 class DebugRequest(CodeRequest):
-    group: Literal[TestGroup.SAMPLE, TestGroup.HIDDEN]
+    group: TestGroup
     name: str
 
 
@@ -173,7 +182,8 @@ class TestResult(BaseModel):
     group: TestGroup
     name: str
     index: int
-    """1-based position within its group: hidden tests are shown as "hidden #index"."""
+    """1-based position within its group: hidden tests are shown as "hidden #index".
+    0 for custom tests, whose name is their id."""
     verdict: Verdict
     message: str
     time_ms: int
@@ -288,3 +298,92 @@ class DashboardView(BaseModel):
     """Median unlock-to-AC time over every accepted attempt, per technique."""
     reasoning_correct: int
     reasoning_answered: int
+
+
+CustomTestSource = Literal["stress", "manual"]
+
+
+class CustomTestRequest(BaseModel):
+    input: str = Field(max_length=1_000_000)
+    expected: str = Field(max_length=1_000_000)
+
+
+class CustomTestView(BaseModel):
+    id: int
+    exercise_id: str
+    source: CustomTestSource
+    seed: int | None
+    """The generator seed that produced a test found by stress testing."""
+    created_at: str
+    input: str
+    """Truncated to 64 KB for display; Run always uses the full data."""
+    expected: str
+    input_bytes: int
+
+
+StressStatus = Literal["building", "running", "passed", "failed", "cancelled", "error", "ce"]
+
+
+class StressMismatchView(BaseModel):
+    seed: int
+    verdict: Verdict
+    message: str
+    input: str
+    expected: str
+    """The brute force's output."""
+    actual: str
+    input_lines: int
+    input_bytes: int
+
+
+class StressJobView(BaseModel):
+    id: int
+    attempt_id: int
+    exercise_id: str
+    status: StressStatus
+    """building: compiling both programs; running: testing; then one of passed (every
+    iteration agreed), failed (a mismatch, TLE or RE), cancelled, error (the generator or the
+    brute force failed: not your code) or ce (your code does not compile)."""
+    done: int
+    """Iterations finished so far."""
+    total: int
+    error: str | None
+    compile_log: str
+    diagnostics: list[Diagnostic]
+    user_file: str
+    mismatch: StressMismatchView | None
+    saved_test_id: int | None
+    """The custom test the mismatch was saved as."""
+
+
+class LibraryVersionView(BaseModel):
+    version: int
+    code: str
+    exercise_id: str
+    exercise_title: str | None
+    """None if the exercise has since been removed from disk."""
+    created_at: str
+
+
+class LibraryEntryView(BaseModel):
+    section: str
+    name: str
+    versions: list[LibraryVersionView]
+    """Oldest first; the last one is the current version and the one exported."""
+
+
+class LibrarySectionView(BaseModel):
+    section: str
+    title: str
+    entries: list[LibraryEntryView]
+
+
+class LibraryView(BaseModel):
+    sections: list[LibrarySectionView]
+
+
+class LibrarySaved(BaseModel):
+    entry: LibraryEntryView
+    version: int
+    created: bool
+    """False when the code was identical to the current version, which is kept."""

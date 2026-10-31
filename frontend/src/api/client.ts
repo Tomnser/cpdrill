@@ -18,6 +18,13 @@ export type DrillView = Schemas["DrillView"];
 export type DrillItemView = Schemas["DrillItemView"];
 export type DashboardView = Schemas["DashboardView"];
 export type Track = Schemas["Track"];
+export type CustomTestView = Schemas["CustomTestView"];
+export type StressJobView = Schemas["StressJobView"];
+export type StressStatus = Schemas["StressJobView"]["status"];
+export type LibraryView = Schemas["LibraryView"];
+export type LibraryEntryView = Schemas["LibraryEntryView"];
+export type LibraryVersionView = Schemas["LibraryVersionView"];
+export type LibrarySaved = Schemas["LibrarySaved"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 

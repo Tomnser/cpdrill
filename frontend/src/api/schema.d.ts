@@ -55,6 +55,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/custom-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Custom Tests */
+        get: operations["custom_tests_api_exercises__exercise_id__custom_tests_get"];
+        put?: never;
+        /**
+         * Add Custom Test
+         * @description A hand-written test: Run judges it after the samples.
+         */
+        post: operations["add_custom_test_api_exercises__exercise_id__custom_tests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exercises/{exercise_id}/attempt": {
         parameters: {
             query?: never;
@@ -391,6 +412,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library
+         * @description Every entry with its version history, by section. Locked during a review.
+         */
+        get: operations["library_api_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save To Library
+         * @description Save an accepted attempt's code as the next version of the exercise's library entry.
+         */
+        post: operations["save_to_library_api_attempts__attempt_id__library_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/export.{fmt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Library
+         * @description The current version of every entry as a team notebook: Markdown or LaTeX.
+         */
+        get: operations["export_library_api_library_export__fmt__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Stress
+         * @description Start a stress test in the background (cancelling any other); poll it for progress.
+         */
+        post: operations["start_stress_api_attempts__attempt_id__stress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stress/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stress Job */
+        get: operations["stress_job_api_stress__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stress/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Stress */
+        post: operations["cancel_stress_api_stress__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stress/{job_id}/custom-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Stress Case
+         * @description Save the failing case as a custom test (input and the brute force's output).
+         */
+        post: operations["save_stress_case_api_stress__job_id__custom_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custom-tests/{test_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Custom Test */
+        delete: operations["delete_custom_test_api_custom_tests__test_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -464,6 +636,35 @@ export interface components {
              */
             language?: string;
         };
+        /** CustomTestRequest */
+        CustomTestRequest: {
+            /** Input */
+            input: string;
+            /** Expected */
+            expected: string;
+        };
+        /** CustomTestView */
+        CustomTestView: {
+            /** Id */
+            id: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "stress" | "manual";
+            /** Seed */
+            seed: number | null;
+            /** Created At */
+            created_at: string;
+            /** Input */
+            input: string;
+            /** Expected */
+            expected: string;
+            /** Input Bytes */
+            input_bytes: number;
+        };
         /** DashboardView */
         DashboardView: {
             /** Today */
@@ -514,11 +715,7 @@ export interface components {
              * @default cpp
              */
             language?: string;
-            /**
-             * Group
-             * @enum {string}
-             */
-            group: "sample" | "hidden";
+            group: components["schemas"]["TestGroup"];
             /** Name */
             name: string;
         };
@@ -665,6 +862,9 @@ export interface components {
             samples: components["schemas"]["SampleView"][];
             /** Hidden Count */
             hidden_count: number;
+            library: components["schemas"]["LibraryRef"] | null;
+            /** Stress Iterations */
+            stress_iterations: number | null;
         };
         /** ExerciseList */
         ExerciseList: {
@@ -739,6 +939,57 @@ export interface components {
          * @enum {string}
          */
         Kind: "stdio" | "function";
+        /** LibraryEntryView */
+        LibraryEntryView: {
+            /** Section */
+            section: string;
+            /** Name */
+            name: string;
+            /** Versions */
+            versions: components["schemas"]["LibraryVersionView"][];
+        };
+        /** LibraryRef */
+        LibraryRef: {
+            /** Section */
+            section: string;
+            /** Name */
+            name: string;
+        };
+        /** LibrarySaved */
+        LibrarySaved: {
+            entry: components["schemas"]["LibraryEntryView"];
+            /** Version */
+            version: number;
+            /** Created */
+            created: boolean;
+        };
+        /** LibrarySectionView */
+        LibrarySectionView: {
+            /** Section */
+            section: string;
+            /** Title */
+            title: string;
+            /** Entries */
+            entries: components["schemas"]["LibraryEntryView"][];
+        };
+        /** LibraryVersionView */
+        LibraryVersionView: {
+            /** Version */
+            version: number;
+            /** Code */
+            code: string;
+            /** Exercise Id */
+            exercise_id: string;
+            /** Exercise Title */
+            exercise_title: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /** LibraryView */
+        LibraryView: {
+            /** Sections */
+            sections: components["schemas"]["LibrarySectionView"][];
+        };
         /** LoadErrorView */
         LoadErrorView: {
             /** Path */
@@ -800,6 +1051,53 @@ export interface components {
             input: string;
             /** Output */
             output: string;
+        };
+        /** StressJobView */
+        StressJobView: {
+            /** Id */
+            id: number;
+            /** Attempt Id */
+            attempt_id: number;
+            /** Exercise Id */
+            exercise_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "building" | "running" | "passed" | "failed" | "cancelled" | "error" | "ce";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Error */
+            error: string | null;
+            /** Compile Log */
+            compile_log: string;
+            /** Diagnostics */
+            diagnostics: components["schemas"]["Diagnostic"][];
+            /** User File */
+            user_file: string;
+            mismatch: components["schemas"]["StressMismatchView"] | null;
+            /** Saved Test Id */
+            saved_test_id: number | null;
+        };
+        /** StressMismatchView */
+        StressMismatchView: {
+            /** Seed */
+            seed: number;
+            verdict: components["schemas"]["Verdict"];
+            /** Message */
+            message: string;
+            /** Input */
+            input: string;
+            /** Expected */
+            expected: string;
+            /** Actual */
+            actual: string;
+            /** Input Lines */
+            input_lines: number;
+            /** Input Bytes */
+            input_bytes: number;
         };
         /** TechniqueTime */
         TechniqueTime: {
@@ -955,6 +1253,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    custom_tests_api_exercises__exercise_id__custom_tests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomTestView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_custom_test_api_exercises__exercise_id__custom_tests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomTestView"];
                 };
             };
             /** @description Validation Error */
@@ -1521,6 +1885,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardView"];
+                };
+            };
+        };
+    };
+    library_api_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryView"];
+                };
+            };
+        };
+    };
+    save_to_library_api_attempts__attempt_id__library_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_library_api_library_export__fmt__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fmt: "md" | "tex";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": unknown;
+                    "application/x-tex": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_stress_api_attempts__attempt_id__stress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressJobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stress_job_api_stress__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressJobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_stress_api_stress__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressJobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_stress_case_api_stress__job_id__custom_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomTestView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_custom_test_api_custom_tests__test_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

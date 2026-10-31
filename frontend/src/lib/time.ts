@@ -34,3 +34,14 @@ export function formatDay(isoDate: string, weekdayOnly = false): string {
     weekdayOnly ? { weekday: "short" } : { weekday: "short", day: "numeric", month: "short" },
   );
 }
+
+/** "3 Mar 2026, 14:05" (local) for a stored UTC timestamp. */
+export function formatDateTime(stamp: string): string {
+  return new Date(stamp).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

@@ -6,3 +6,4 @@ tests:
     - { args: [], count: 3 }
 stress:
   iterations: 20
+library: { name: Running sum, section: number-basics }

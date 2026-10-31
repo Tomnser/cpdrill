@@ -79,6 +79,14 @@ def latest(conn: sqlite3.Connection, exercise_id: str) -> AttemptRow | None:
     return _attempt(row) if row is not None else None
 
 
+def open_with_blank_rewrite(conn: sqlite3.Connection) -> list[AttemptRow]:
+    """Open attempts under review rules, oldest first (their deadlines may have passed)."""
+    rows = conn.execute(
+        "SELECT * FROM attempts WHERE ended_at IS NULL AND blank_rewrite = 1 ORDER BY id"
+    )
+    return [_attempt(row) for row in rows]
+
+
 def set_unlocked(conn: sqlite3.Connection, attempt_id: int, at: str) -> None:
     conn.execute(
         "UPDATE attempts SET unlocked_at = ? WHERE id = ? AND unlocked_at IS NULL", (at, attempt_id)

@@ -11,6 +11,7 @@ from cpdrill.services.views import (
     ExerciseDetail,
     ExerciseList,
     ExerciseSummary,
+    LibraryRef,
     LoadErrorView,
     SampleView,
 )
@@ -44,12 +45,15 @@ def summarize(exercise: Exercise, progress: ExerciseProgress) -> ExerciseSummary
 
 def detail(exercise: Exercise, language: Language, progress: ExerciseProgress) -> ExerciseDetail:
     spec = exercise.spec
+    summary = summarize(exercise, progress)
+    # A library entry's name usually is the technique ("DSU"), so it is withheld with it.
+    library = spec.library if summary.technique is not None else None
     samples = [
         SampleView(name=case.name, input=_text(case.input), output=_text(case.expected))
         for case in load_cases(exercise, TestGroup.SAMPLE)
     ]
     return ExerciseDetail(
-        **summarize(exercise, progress).model_dump(),
+        **summary.model_dump(),
         statement=exercise.read_text(STATEMENT),
         signature=spec.function.signature if spec.function is not None else None,
         user_file=user_filename(spec.kind, language.source_ext),
@@ -60,6 +64,8 @@ def detail(exercise: Exercise, language: Language, progress: ExerciseProgress) -
         target_minutes=spec.target_minutes,
         samples=samples,
         hidden_count=len(input_files(group_dir(exercise, TestGroup.HIDDEN))),
+        library=None if library is None else LibraryRef(section=library.section, name=library.name),
+        stress_iterations=spec.stress.iterations if spec.stress is not None else None,
     )
 
 

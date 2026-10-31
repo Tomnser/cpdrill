@@ -21,7 +21,7 @@ export function formatMemoryKb(kb: number): string {
 export function testLabel(test: Pick<TestResult, "group" | "index" | "name">): string {
   if (test.group === "hidden") return `Hidden #${test.index}`;
   if (test.group === "sample") return `Sample ${test.index}`;
-  return `Custom ${test.name}`;
+  return `Custom #${test.name}`;
 }
 
 /** Shown instead of the data of a hidden test. */

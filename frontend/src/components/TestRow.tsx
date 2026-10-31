@@ -17,7 +17,7 @@ export function TestRow({ attemptId, test, code }: Props) {
   const [open, setOpen] = useState(!isHidden && test.verdict !== "AC");
   const debug = useDebugRun(attemptId);
   const debugAvailable = useToolchain().data?.find((t) => t.language === "cpp")?.debug.available ?? false;
-  const canDebug = test.verdict === "RE" && test.group !== "custom" && debugAvailable;
+  const canDebug = test.verdict === "RE" && debugAvailable;
 
   return (
     <li className={`test-row ${open ? "open" : ""}`}>
@@ -55,7 +55,7 @@ export function TestRow({ attemptId, test, code }: Props) {
           )}
           {canDebug && (
             <div className="debug">
-              <button type="button" onClick={() => debug.mutate({ code, target: { group: test.group as "sample" | "hidden", name: test.name } })} disabled={debug.isPending}>
+              <button type="button" onClick={() => debug.mutate({ code, target: { group: test.group, name: test.name } })} disabled={debug.isPending}>
                 {debug.isPending ? "Running with sanitizers…" : "Re-run with sanitizers"}
               </button>
               {debug.error && <p className="error">{debug.error.message}</p>}

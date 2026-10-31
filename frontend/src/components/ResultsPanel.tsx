@@ -14,13 +14,14 @@ export function ResultsPanel({ attemptId, result, code, onJump }: Props) {
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   const warnings = result.diagnostics.filter((d) => d.severity === "warning");
   const shown = errors.length > 0 ? errors : warnings;
+  const hasCustom = result.tests.some((t) => t.group === "custom");
   const passedHidden = result.tests.filter((t) => t.group === "hidden" && t.verdict === "AC").length;
 
   return (
     <div className="results">
       <div className={`results-summary summary-${result.verdict}`}>
         <VerdictBadge verdict={result.verdict} long />
-        <span>{result.kind === "run" ? "samples" : "samples + hidden"}</span>
+        <span>{result.kind === "submit" ? "samples + hidden" : hasCustom ? "samples + custom" : "samples"}</span>
         {result.kind === "submit" && result.verdict !== "CE" && (
           <span>
             hidden {passedHidden}/{result.hidden_total}

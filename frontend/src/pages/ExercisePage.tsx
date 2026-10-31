@@ -5,10 +5,13 @@ import { type JudgeAction, useAttempt, useAttemptActions, useExercise, useJudge 
 import { AttemptTimer } from "../components/AttemptTimer";
 import { CodeEditor, type EditorHandle } from "../components/CodeEditor";
 import { DebriefPanel } from "../components/DebriefPanel";
+import { CustomTestsPanel } from "../components/CustomTestsPanel";
 import { HintsPanel } from "../components/HintsPanel";
+import { LibrarySaveButton } from "../components/LibrarySaveButton";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { ResultsPanel } from "../components/ResultsPanel";
 import { Statement } from "../components/Statement";
+import { StressPanel } from "../components/StressPanel";
 import { useDraftAutosave } from "../hooks/useDraftAutosave";
 import { browserStorage, newerDraft, readLocalDraft, removeLocalDraft } from "../lib/drafts";
 import { toMarkers } from "../lib/markers";
@@ -62,7 +65,7 @@ export function ExerciseSession({ exerciseId, drillAttemptId }: SessionProps) {
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
-type Tab = "results" | "reasoning" | "hints" | "debrief";
+type Tab = "results" | "reasoning" | "hints" | "stress" | "debrief";
 
 const STATUS_LABEL: Record<AttemptView["status"], string> = {
   locked: "Reasoning first",
@@ -96,6 +99,8 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
   const [tab, setTab] = useState<Tab>("results");
   // `run` numbers each judge call so the results panel starts fresh (rows open, no debug output).
   const [judged, setJudged] = useState<{ run: number; result: JudgeResult; code: string } | null>(null);
+  // Kept here so that the job survives switching tabs.
+  const [stressJob, setStressJob] = useState<number | null>(null);
   const judge = useJudge(exercise.id, attempt.id);
   const editor = useRef<EditorHandle | null>(null);
   const codeRef = useRef(code);
@@ -161,6 +166,7 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
     { id: "results", label: "Results" },
     ...(attempt.questions.length > 0 && !locked ? [{ id: "reasoning" as const, label: "Reasoning" }] : []),
     ...(attempt.hints_total > 0 ? [{ id: "hints" as const, label: `Hints ${attempt.hints.length}/${attempt.hints_total}` }] : []),
+    { id: "stress", label: exercise.stress_iterations !== null ? "Stress" : "Custom tests" },
     { id: "debrief", label: "Debrief" },
   ];
 
@@ -218,9 +224,16 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
             your previous code stays hidden until this attempt ends.
           </div>
         )}
-        {attempt.status === "solved" && tab !== "debrief" && (
+        {attempt.status === "solved" && (
           <div className="solved-banner">
-            Accepted. <button type="button" className="link-button" onClick={() => setTab("debrief")}>Open the debrief</button>
+            Accepted.{" "}
+            {tab !== "debrief" && (
+              <button type="button" className="link-button" onClick={() => setTab("debrief")}>
+                Open the debrief
+              </button>
+            )}
+            <span className="spacer" />
+            <LibrarySaveButton exercise={exercise} attemptId={attempt.id} />
           </div>
         )}
         <div className="editor">
@@ -281,13 +294,29 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
                   <p className="dim">
                     {locked
                       ? "Answer the reasoning questions to unlock the editor."
-                      : `Run (${MOD}↵) judges the samples. Submit (${MOD}⇧↵) adds the hidden tests.`}
+                      : `Run (${MOD}↵) judges the samples and your custom tests. Submit (${MOD}⇧↵) judges samples and hidden tests.`}
                   </p>
                 )}
               </>
             )}
             {tab === "reasoning" && <ReasoningPanel attempt={attempt} onAnswer={answer} busy={busy} />}
             {tab === "hints" && <HintsPanel attempt={attempt} onUnlock={() => actions.hint.mutate(attempt.id)} busy={busy} />}
+            {tab === "stress" && (
+              <>
+                {exercise.stress_iterations !== null && (
+                  <StressPanel
+                    exercise={exercise}
+                    attemptId={attempt.id}
+                    jobId={stressJob}
+                    onJob={setStressJob}
+                    getCode={() => codeRef.current}
+                    locked={locked}
+                    onJump={jump}
+                  />
+                )}
+                <CustomTestsPanel exerciseId={exercise.id} />
+              </>
+            )}
             {tab === "debrief" && <DebriefPanel attempt={attempt} onGiveUp={giveUp} busy={busy} />}
           </div>
         </div>

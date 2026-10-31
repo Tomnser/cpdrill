@@ -1,6 +1,6 @@
 """Run / Submit / sanitizer re-run for an attempt, and the policy for what a result may reveal.
 
-- Run judges the sample tests.
+- Run judges the sample tests, then the user's custom tests.
 - Submit judges samples, then hidden tests up to the first failure.
 - Debug re-runs one test with the sanitizer profile.
 
@@ -25,7 +25,9 @@ from cpdrill.core.tests_io import (
     load_cases,
 )
 from cpdrill.services.attempts import AttemptService
+from cpdrill.services.custom_tests import CustomTestService
 from cpdrill.services.languages import resolve_language
+from cpdrill.services.text import shown
 from cpdrill.services.views import (
     CodeRequest,
     DebugRequest,
@@ -33,8 +35,6 @@ from cpdrill.services.views import (
     JudgeResult,
     TestResult,
 )
-
-SHOWN_BYTES = 64 * 1024
 
 
 class TestsNotBuilt(Exception):
@@ -49,16 +49,21 @@ class JudgingService:
     """Judges code for an attempt and records every call in the attempt's history."""
 
     def __init__(
-        self, attempts: AttemptService, languages: Mapping[str, Language], config: JudgeConfig
+        self,
+        attempts: AttemptService,
+        custom_tests: CustomTestService,
+        languages: Mapping[str, Language],
+        config: JudgeConfig,
     ) -> None:
         self._attempts = attempts
+        self._custom_tests = custom_tests
         self._languages = languages
         self._config = config
 
     def run(self, attempt_id: int, request: CodeRequest) -> JudgeResult:
         exercise, language = self._resolve(attempt_id, request.language, BuildProfile.RELEASE)
-        samples = _cases(exercise, TestGroup.SAMPLE)
-        report = judge(exercise, language, request.code, samples)
+        cases = _cases(exercise, TestGroup.SAMPLE) + self._custom_tests.cases(exercise.id)
+        report = judge(exercise, language, request.code, cases)
         return self._finish(attempt_id, "run", request, exercise, language, report)
 
     def submit(self, attempt_id: int, request: CodeRequest) -> JudgeResult:
@@ -78,7 +83,12 @@ class JudgingService:
     def debug(self, attempt_id: int, request: DebugRequest) -> JudgeResult:
         exercise, language = self._resolve(attempt_id, request.language, BuildProfile.DEBUG)
         group = TestGroup(request.group)
-        matching = [case for case in _cases(exercise, group) if case.name == request.name]
+        cases = (
+            self._custom_tests.cases(exercise.id)
+            if group is TestGroup.CUSTOM
+            else _cases(exercise, group)
+        )
+        matching = [case for case in cases if case.name == request.name]
         if not matching:
             raise TestNotFound(f"{group.value}/{request.name}")
         report = judge(
@@ -174,10 +184,10 @@ def _test_results(
                 exit_code=run.exit_code,
                 input_lines=case.input.count(b"\n"),
                 input_bytes=len(case.input),
-                input=_shown(case.input) if visible else None,
-                expected=_shown(case.expected) if visible else None,
-                actual=_shown(run.stdout) if visible else None,
-                stderr=_shown(run.stderr) if visible or show_stderr else None,
+                input=shown(case.input) if visible else None,
+                expected=shown(case.expected) if visible else None,
+                actual=shown(run.stdout) if visible else None,
+                stderr=shown(run.stderr) if visible or show_stderr else None,
             )
         )
     return results
@@ -189,8 +199,3 @@ def _message(outcome: TestOutcome, visible: bool) -> str:
     TLE and RE messages (limit, signal, exit code) carry no test data and are kept.
     """
     return outcome.message if visible or outcome.verdict is not Verdict.WA else ""
-
-
-def _shown(data: bytes) -> str:
-    text = data[:SHOWN_BYTES].decode("utf-8", errors="replace")
-    return text + "\n… (truncated)" if len(data) > SHOWN_BYTES else text

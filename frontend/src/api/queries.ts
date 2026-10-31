@@ -1,5 +1,17 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type AttemptView, type DrillRequest, type DrillView, type JudgeResult, unwrap } from "./client";
+import {
+  api,
+  type AttemptView,
+  type CustomTestView,
+  type DrillRequest,
+  type DrillView,
+  type JudgeResult,
+  type LibrarySaved,
+  type StressJobView,
+  type TestResult,
+  unwrap,
+} from "./client";
+import { isRunning } from "../lib/stress";
 
 export function useToolchain() {
   return useQuery({
@@ -128,7 +140,7 @@ export function useJudge(exerciseId: string, attemptId: number) {
 }
 
 export interface DebugTarget {
-  group: "sample" | "hidden";
+  group: TestResult["group"];
   name: string;
 }
 
@@ -189,5 +201,95 @@ export function useDrillActions() {
     step: useDrillMutation<{ drillId: number; action: DrillAction }>(({ drillId, action }) =>
       unwrap(api.POST(DRILL_PATHS[action], { params: { path: { drill_id: drillId } } })),
     ),
+  };
+}
+
+export function useLibrary() {
+  return useQuery({
+    queryKey: ["library"],
+    queryFn: () => unwrap(api.GET("/api/library")),
+  });
+}
+
+export function useSaveToLibrary(attemptId: number) {
+  const client = useQueryClient();
+  return useMutation<LibrarySaved, Error, void>({
+    mutationFn: () => unwrap(api.POST("/api/attempts/{attempt_id}/library", attemptPath(attemptId))),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["library"] }),
+  });
+}
+
+const customTestsKey = (exerciseId: string) => ["custom-tests", exerciseId];
+
+export function useCustomTests(exerciseId: string) {
+  return useQuery({
+    queryKey: customTestsKey(exerciseId),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/exercises/{exercise_id}/custom-tests", { params: { path: { exercise_id: exerciseId } } }),
+      ),
+  });
+}
+
+export function useCustomTestActions(exerciseId: string) {
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: customTestsKey(exerciseId) });
+  return {
+    add: useMutation<CustomTestView, Error, { input: string; expected: string }>({
+      mutationFn: (body) =>
+        unwrap(
+          api.POST("/api/exercises/{exercise_id}/custom-tests", {
+            params: { path: { exercise_id: exerciseId } },
+            body,
+          }),
+        ),
+      onSuccess: refresh,
+    }),
+    remove: useMutation<void, Error, number>({
+      mutationFn: async (testId) => {
+        const { response } = await api.DELETE("/api/custom-tests/{test_id}", {
+          params: { path: { test_id: testId } },
+        });
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      },
+      onSuccess: refresh,
+    }),
+  };
+}
+
+const STRESS_POLL_MS = 300;
+const stressKey = (jobId: number) => ["stress", jobId];
+
+/** A stress job, polled while it builds or runs. */
+export function useStressJob(jobId: number | null) {
+  return useQuery({
+    queryKey: stressKey(jobId ?? 0),
+    queryFn: () => unwrap(api.GET("/api/stress/{job_id}", { params: { path: { job_id: jobId ?? 0 } } })),
+    enabled: jobId !== null,
+    refetchInterval: (query) => (query.state.data && isRunning(query.state.data.status) ? STRESS_POLL_MS : false),
+  });
+}
+
+export function useStressActions(exerciseId: string, attemptId: number) {
+  const client = useQueryClient();
+  const store = (job: StressJobView) => client.setQueryData(stressKey(job.id), job);
+  const jobPath = (jobId: number) => ({ params: { path: { job_id: jobId } } });
+  return {
+    start: useMutation<StressJobView, Error, string>({
+      mutationFn: (code) =>
+        unwrap(api.POST("/api/attempts/{attempt_id}/stress", { ...attemptPath(attemptId), body: { code } })),
+      onSuccess: store,
+    }),
+    cancel: useMutation<StressJobView, Error, number>({
+      mutationFn: (jobId) => unwrap(api.POST("/api/stress/{job_id}/cancel", jobPath(jobId))),
+      onSuccess: store,
+    }),
+    save: useMutation<CustomTestView, Error, number>({
+      mutationFn: (jobId) => unwrap(api.POST("/api/stress/{job_id}/custom-test", jobPath(jobId))),
+      onSuccess: (saved, jobId) => {
+        client.setQueryData<StressJobView>(stressKey(jobId), (job) => job && { ...job, saved_test_id: saved.id });
+        void client.invalidateQueries({ queryKey: customTestsKey(exerciseId) });
+      },
+    }),
   };
 }

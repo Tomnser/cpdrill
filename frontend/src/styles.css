@@ -221,3 +221,47 @@ kbd { opacity: 0.7; margin-left: 4px; font-size: 11px; }
 .countdown { font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--accent); }
 .countdown.urgent { color: var(--wa); }
 .verdicts { display: flex; gap: 4px; flex-wrap: wrap; }
+
+/* library */
+.library-page { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+.library-page h1 { font-size: 20px; margin: 0; }
+.library-page h2 { font-size: 16px; margin: 24px 0 8px; }
+.library-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.library-head .spacer, .library-entry-head .spacer, .mismatch-head .spacer, .solved-banner .spacer { flex: 1; }
+a.button { color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 12px; }
+a.button:hover { border-color: var(--accent); text-decoration: none; }
+.library-toc { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+.library-entry { margin-bottom: 12px; padding: 10px 14px; }
+.library-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.library-entry-head h3 { font-size: 14px; margin: 0; }
+.code-block { margin: 0; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow-x: auto; font-size: 13px; line-height: 19px; }
+.library-diff { height: 420px; }
+.locked-message { padding: 10px 14px; background: #2a2440; color: #d5c4ff; border-radius: 4px; }
+.solved-banner { display: flex; align-items: center; gap: 6px; }
+.library-saved { font-size: 12px; }
+
+/* stress and custom tests */
+.stress { margin-bottom: 16px; }
+.stress-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.stress-progress { display: flex; align-items: center; gap: 10px; max-width: 520px; }
+.stress-progress .meter { flex: 1; }
+.meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width 0.2s; }
+.meter-fill.passed { background: var(--ac); }
+.meter-fill.failed { background: var(--wa); }
+.meter-fill.cancelled, .meter-fill.error, .meter-fill.ce { background: var(--dim); }
+.stress-summary { margin: 6px 0; }
+.stress-failed .stress-summary { color: var(--wa); }
+.stress-passed .stress-summary { color: var(--ac); }
+.mismatch { border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; background: var(--panel); }
+.mismatch-head { display: flex; align-items: center; gap: 10px; }
+.custom-tests h3 { font-size: 13px; margin: 8px 0 2px; }
+.custom-tests p { margin: 2px 0 8px; }
+.custom-test-head { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.custom-test-head .test-head { grid-template-columns: 90px 1fr; }
+.add-test { margin-top: 8px; }
+.add-test summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.add-test-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; }
+.add-test textarea {
+  width: 100%; font-family: var(--mono); font-size: 12px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px;
+}

@@ -10,9 +10,10 @@ record changes there as *(changed in Mn)*.
 ```
 frontend/ (React, Vite, Monaco)  ──HTTP JSON on 127.0.0.1──▶  backend/cpdrill/
   api/        thin FastAPI routers: parse request → call a service → return a view
-  services/   use cases: attempts, judging, drills, stats; build views and apply policy
+  services/   use cases: attempts, judging, drills, stats, library, stress jobs, custom
+              tests; build views and apply policy
   core/       pure logic + the compile/run engine (schema, loader, languages, runner,
-              checkers, judge, stress, reasoning, grading, srs, drill, stats)
+              checkers, judge, stress, reasoning, grading, srs, drill, stats, library_export)
   db/         SQLite repositories returning frozen dataclasses; numbered migrations
 exercises/<track>/<id>/   data only: exercise.yaml, statement.md, solution.cpp, tests/, …
 ```
@@ -56,7 +57,10 @@ session-wide guard in `tests/conftest.py` makes opening anything under the repos
 fail. The same goes for manual checks: run the server with `CPDRILL_ROOT` pointing at a scratch
 directory whose `config.toml` sets `[paths] exercises = "<repo>/exercises"` and `data = "var"`.
 Time-dependent behaviour (SRS due dates, drill deadlines, timers) is tested with `FakeClock`
-from `tests/helpers.py` passed to `make_client(…, clock=…)`, never with real waiting.
+from `tests/helpers.py` passed to `make_client(…, clock=…)`, never with real waiting. Stress jobs
+run in a background thread in the app but inline under `make_client` (its `background=` hook).
+`make api-types` builds the app on a temporary data dir (`main.openapi_schema()`) for the same
+reason: creating an app opens and migrates its database.
 
 ## Adding an exercise
 

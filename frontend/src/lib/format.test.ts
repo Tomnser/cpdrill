@@ -11,6 +11,7 @@ describe("format", () => {
   it("labels tests by group", () => {
     expect(testLabel({ group: "hidden", index: 3, name: "gen-07" })).toBe("Hidden #3");
     expect(testLabel({ group: "sample", index: 1, name: "01" })).toBe("Sample 1");
+    expect(testLabel({ group: "custom", index: 0, name: "12" })).toBe("Custom #12");
   });
 
   it("summarises hidden inputs without data", () => {

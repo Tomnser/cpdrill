@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -39,14 +40,26 @@ class FakeClock:
         self.now += timedelta(**delta)
 
 
+def inline(work: Callable[[], None]) -> None:
+    """Runs a stress job to completion inside the request that starts it."""
+    work()
+
+
 def make_client(
-    root: Path, exercises: Path, frontend: Path | None = None, clock: FakeClock | None = None
+    root: Path,
+    exercises: Path,
+    frontend: Path | None = None,
+    clock: FakeClock | None = None,
+    background: Callable[[Callable[[], None]], None] = inline,
 ) -> TestClient:
-    """An API client on its own data directory (fresh database, fresh build cache)."""
+    """An API client on its own data directory (fresh database, fresh build cache).
+
+    Stress jobs run inline by default, so a test sees them finished without waiting.
+    """
     config = Config(root=root, paths=PathsConfig(exercises=exercises))
     if clock is None:
-        return TestClient(create_app(config, frontend=frontend))
-    return TestClient(create_app(config, frontend=frontend, clock=clock))
+        return TestClient(create_app(config, frontend=frontend, background=background))
+    return TestClient(create_app(config, frontend=frontend, clock=clock, background=background))
 
 
 def call(client: TestClient, method: str, path: str, expect: int = 200, **body: Any) -> Any:

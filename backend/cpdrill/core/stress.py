@@ -60,6 +60,7 @@ def run_stress(
     brute: Language,
     *,
     iterations: int | None = None,
+    on_built: Callable[[], None] | None = None,
     on_progress: Callable[[int], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> StressResult:
@@ -76,6 +77,8 @@ def run_stress(
     candidate = build_program(exercise, language, candidate_code, BuildProfile.RELEASE)
     if not candidate.ok:
         return StressResult(0, None, candidate)
+    if on_built is not None:
+        on_built()
 
     time_ms = time_limit_ms(exercise, 1)
     with tempfile.TemporaryDirectory(prefix="cpdrill-stress-") as tmp:

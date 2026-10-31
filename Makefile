@@ -1,8 +1,8 @@
 BACKEND := cd backend && uv run
 FRONTEND := cd frontend && npm run --silent
 SERVE := uvicorn cpdrill.main:create_app --factory --host 127.0.0.1 --port 8000
-OPENAPI := import json; from cpdrill.main import create_app; \
-	print(json.dumps(create_app(frontend=None).openapi(), indent=1))
+OPENAPI := import json; from cpdrill.main import openapi_schema; \
+	print(json.dumps(openapi_schema(), indent=1))
 
 .PHONY: setup dev run build build-tests api-types validate test lint format typecheck \
 	frontend-check check
