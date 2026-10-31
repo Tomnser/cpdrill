@@ -245,6 +245,15 @@ def test_a_card_that_is_not_due_only_moves_earlier(client: TestClient, clock: Fa
     assert current(client, "fx-gated")["grade"] == "easy"  # graded, but the card is unchanged
     assert card_due_on(client, clock, "fx-gated") == 3
 
+    # Hard (two hints) early would push it to day 6; it is capped at the current due date.
+    hard = start(client, "fx-gated")
+    pass_gate(client, hard)
+    for _ in range(2):
+        call(client, "POST", f"/api/attempts/{hard['id']}/hints")
+    call(client, "POST", f"/api/attempts/{hard['id']}/submit", code=GATED_SOLUTION)
+    assert current(client, "fx-gated")["grade"] == "hard"
+    assert card_due_on(client, clock, "fx-gated") == 3
+
     # Giving up early pulls it forward to tomorrow.
     give_up(client, start(client, "fx-gated")["id"])
     assert card_due_on(client, clock, "fx-gated") == 1

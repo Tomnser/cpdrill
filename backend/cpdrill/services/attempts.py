@@ -6,7 +6,8 @@ do the debrief, the reference solution and a disguised technique become visible.
 
 Ending an attempt derives its review grade and, for `srs: true` exercises, updates the
 exercise's SRS card in the same transaction. A card that is not due yet may only move earlier:
-again and hard reschedule it as usual, good and easy leave it unchanged.
+again reschedules it as usual, hard reschedules it but keeps the due date if the new one would be
+later, and good and easy leave it unchanged.
 
 Modes:
 - practice: the starter file and the gate in authored order.
@@ -20,6 +21,7 @@ the editor starts empty (stdio) or with the bare signature (function), and choic
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -296,6 +298,8 @@ class AttemptService:
         if not_due and grade in (grading.Grade.GOOD, grading.Grade.EASY):
             return  # a card that is not due may only move earlier, never later
         card = srs.schedule(None if stored is None else _card(stored), grade, today)
+        if not_due and stored is not None and card.due > date.fromisoformat(stored.due):
+            card = replace(card, due=date.fromisoformat(stored.due))  # hard: ease drops, due stays
         saved = cards.CardRow(
             exercise_id=exercise.id,
             ease=card.ease,
