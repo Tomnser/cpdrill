@@ -143,3 +143,41 @@ def test_submit_after_the_deadline_does_not_solve(client: TestClient, clock: Fak
     clock.advance(minutes=2)
     call(client, "POST", f"/api/attempts/{aid}/submit", code=SUM_SOLUTION)
     assert attempt(client, "fx-sum")["status"] == "timeout"
+
+
+def test_due_exercise_follows_review_rules_in_a_drill(client: TestClient, clock: FakeClock) -> None:
+    gave_up = call(client, "POST", "/api/exercises/fx-gated/attempts", expect=201)
+    call(client, "POST", f"/api/attempts/{gave_up['id']}/give-up")
+    clock.advance(days=1)  # fx-gated is due
+
+    drill = start_drill(client, tracks=["stl", "basics"], count=3)
+    assert drill["items"][0]["exercise_id"] == "fx-gated"  # due first
+    review = attempt(client, "fx-gated")
+    assert (review["mode"], review["blank_rewrite"], review["code"]) == ("drill", True, "")
+    assert review["questions"][0]["answered"] is False
+
+    # Not due: practice rules, starter included.
+    while (current := drill_call(client, drill, "skip"))["current"] is not None:
+        item = current["items"][current["current"]]
+        shown = attempt(client, item["exercise_id"])
+        assert (shown["mode"], shown["blank_rewrite"]) == ("drill", False)
+        if item["exercise_id"] == "fx-add":
+            assert "return a - a" in shown["code"]
+
+
+@pytest.mark.needs_compiler
+def test_drill_grade_time_runs_from_start_coding(client: TestClient, clock: FakeClock) -> None:
+    drill = start_drill(client, tracks=["stl"], minutes_each=30)
+    gated = attempt(client, "fx-gated")
+    assert gated["status"] == "locked"
+    clock.advance(minutes=25)  # the countdown runs, the grading clock does not
+    aid = gated["id"]
+    call(client, "POST", f"/api/attempts/{aid}/answers/0", choice=2)
+    call(client, "POST", f"/api/attempts/{aid}/answers/1", text="long long")
+    call(client, "POST", f"/api/attempts/{aid}/unlock")
+    clock.advance(minutes=2)
+    solution = (FIXTURES / "stl" / "fx-gated" / "solution.cpp").read_text()
+    call(client, "POST", f"/api/attempts/{aid}/submit", code=solution)
+    solved = attempt(client, "fx-gated")
+    assert (solved["elapsed_ms"], solved["grade"]) == (120_000, "easy")  # target is 10 minutes
+    assert call(client, "GET", f"/api/drills/{drill['id']}")["items"][0]["elapsed_ms"] == 120_000

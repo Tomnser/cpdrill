@@ -5,6 +5,9 @@ The drill starts its first item at once. Each item is an attempt in `drill` mode
 lazily, so a closed tab cannot stretch it). `next` moves on once the current attempt has ended,
 `skip` gives it up first, and `end` gives it up and stops the drill early.
 
+A due SRS exercise follows review rules (blank rewrite, shuffled choices) inside a drill too;
+the others follow practice rules. The grade's time is still measured from "Start coding".
+
 Exercises with an open attempt are not selected, so a drill never takes over work in progress.
 If one was opened between selection and its turn, the drill adopts that attempt and gives it
 the deadline.

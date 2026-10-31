@@ -23,6 +23,7 @@ class AttemptRow:
     outcome: Outcome | None
     elapsed_ms: int | None
     grade: str | None
+    blank_rewrite: bool
     choice_order: list[list[int]]
 
 
@@ -43,16 +44,17 @@ def insert(
     started_at: str,
     unlocked_at: str | None,
     choice_order: list[list[int]],
+    blank_rewrite: bool = False,
     drill_id: int | None = None,
     deadline_at: str | None = None,
 ) -> AttemptRow:
     cursor = conn.execute(
-        "INSERT INTO attempts"
-        " (exercise_id, mode, drill_id, started_at, unlocked_at, deadline_at, choice_order)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO attempts (exercise_id, mode, blank_rewrite, drill_id, started_at,"
+        " unlocked_at, deadline_at, choice_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (
             exercise_id,
             mode,
+            int(blank_rewrite),
             drill_id,
             started_at,
             unlocked_at,
@@ -172,6 +174,7 @@ def _attempt(row: sqlite3.Row) -> AttemptRow:
         outcome=row["outcome"],
         elapsed_ms=row["elapsed_ms"],
         grade=row["grade"],
+        blank_rewrite=bool(row["blank_rewrite"]),
         choice_order=json.loads(row["choice_order"]),
     )
 

@@ -4,14 +4,17 @@ An attempt is locked while its reasoning gate is unanswered, active while coding
 an accepted Submit, an explicit give-up, or (drill attempts) when its deadline passes. Only then
 do the debrief, the reference solution and a disguised technique become visible.
 
-Ending an attempt derives its review grade and, for `srs: true` exercises, reschedules the
-exercise's SRS card in the same transaction.
+Ending an attempt derives its review grade and, for `srs: true` exercises, updates the
+exercise's SRS card in the same transaction. A card that is not due yet may only move earlier:
+again and hard reschedule it as usual, good and easy leave it unchanged.
 
 Modes:
 - practice: the starter file and the gate in authored order.
-- review: started instead of practice when an SRS exercise is due. Blank rewrite: the editor
-  starts empty (stdio) or with the bare signature (function), and choices are shuffled.
-- drill: started by a drill, with a deadline; otherwise like practice.
+- review: started instead of practice when an SRS exercise is due.
+- drill: started by a drill, with a deadline.
+
+Review rules (blank rewrite) apply to every attempt opened on a due SRS exercise, review or drill:
+the editor starts empty (stdio) or with the bare signature (function), and choices are shuffled.
 """
 
 from __future__ import annotations
@@ -85,7 +88,7 @@ class AttemptService:
             if row is None:
                 return None
             row = self._expire(conn, row, exercise)
-            if row.ended_at is not None and self._is_due(conn, exercise):
+            if row.ended_at is not None and self.is_due_in(conn, exercise):
                 return None
             return self._view(conn, row, exercise)
 
@@ -117,7 +120,7 @@ class AttemptService:
             latest = attempts.latest(conn, exercise_id)
             if latest is not None and self._expire(conn, latest, exercise).ended_at is None:
                 raise AttemptConflict(f"attempt {latest.id} on {exercise_id} is still open")
-            mode = REVIEW if self._is_due(conn, exercise) else PRACTICE
+            mode = REVIEW if self.is_due_in(conn, exercise) else PRACTICE
             return self._view(conn, self.open_in(conn, exercise, mode), exercise)
 
     def answer(self, attempt_id: int, question: int, request: AnswerRequest) -> AttemptView:
@@ -244,16 +247,21 @@ class AttemptService:
         drill_id: int | None = None,
         minutes: int | None = None,
     ) -> AttemptRow:
-        """Insert a new attempt; `minutes` gives it a deadline."""
+        """Insert a new attempt; `minutes` gives it a deadline.
+
+        Review rules apply when the exercise is due, whatever the mode.
+        """
         moment = self._clock()
         now = stamp(moment)
         gated = exercise.spec.reasoning.require_before_coding
-        # Review attempts shuffle the choices so that their position is not memorised.
-        rng = random.Random() if mode == REVIEW else None
+        blank = self.is_due_in(conn, exercise)
+        # Shuffled choices, so that their position is not memorised.
+        rng = random.Random() if blank else None
         return attempts.insert(
             conn,
             exercise_id=exercise.id,
             mode=mode,
+            blank_rewrite=blank,
             started_at=now,
             unlocked_at=None if gated else now,
             choice_order=choice_order(exercise.spec, rng=rng),
@@ -284,6 +292,9 @@ class AttemptService:
             return
         today = local_date(at)
         stored = cards.get(conn, exercise.id)
+        not_due = stored is not None and date.fromisoformat(stored.due) > today
+        if not_due and grade in (grading.Grade.GOOD, grading.Grade.EASY):
+            return  # a card that is not due may only move earlier, never later
         card = srs.schedule(None if stored is None else _card(stored), grade, today)
         saved = cards.CardRow(
             exercise_id=exercise.id,
@@ -322,7 +333,7 @@ class AttemptService:
         self.end_in(conn, row, exercise, "timeout", row.deadline_at)
         return _reload(conn, row.id)
 
-    def _is_due(self, conn: Connection, exercise: Exercise) -> bool:
+    def is_due_in(self, conn: Connection, exercise: Exercise) -> bool:
         if not exercise.spec.srs:
             return False
         card = cards.get(conn, exercise.id)
@@ -344,7 +355,7 @@ class AttemptService:
         answers = {a.question: a for a in attempts.answers(conn, row.id)}
         history = submissions.for_attempt(conn, row.id)
         submits = [s for s in history if s.kind == "submit"]
-        blank = row.mode == REVIEW
+        blank = row.blank_rewrite
         draft = drafts.get(conn, row.id)
         if draft is not None:
             code = draft.code

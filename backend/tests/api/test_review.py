@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -212,3 +213,43 @@ def test_dashboard_hides_disguised_tags(client: TestClient) -> None:
     start(client, "fx-disguised")  # open, not finished: still disguised
     tags = call(client, "GET", "/api/dashboard")["tags"]
     assert tags == []
+
+
+def card_due_on(client: TestClient, clock: FakeClock, exercise_id: str) -> int | None:
+    """Days from today until the exercise is due (checked over the next 30 days)."""
+    start_at = clock.now
+    try:
+        for days in range(31):
+            clock.now = start_at + timedelta(days=days)
+            if summary(client, exercise_id)["due"]:
+                return days
+        return None
+    finally:
+        clock.now = start_at
+
+
+@pytest.mark.needs_compiler
+def test_a_card_that_is_not_due_only_moves_earlier(client: TestClient, clock: FakeClock) -> None:
+    first = start(client, "fx-gated")
+    pass_gate(client, first)
+    call(client, "POST", f"/api/attempts/{first['id']}/submit", code=GATED_SOLUTION)
+    assert current(client, "fx-gated")["grade"] == "easy"
+    assert card_due_on(client, clock, "fx-gated") == 4
+
+    # Solving again early (easy) does not push the review back.
+    clock.advance(days=1)
+    again = start(client, "fx-gated")
+    assert (again["mode"], again["blank_rewrite"]) == ("practice", False)
+    pass_gate(client, again)
+    call(client, "POST", f"/api/attempts/{again['id']}/submit", code=GATED_SOLUTION)
+    assert current(client, "fx-gated")["grade"] == "easy"  # graded, but the card is unchanged
+    assert card_due_on(client, clock, "fx-gated") == 3
+
+    # Giving up early pulls it forward to tomorrow.
+    give_up(client, start(client, "fx-gated")["id"])
+    assert card_due_on(client, clock, "fx-gated") == 1
+
+
+def test_a_new_card_is_created_whatever_the_grade(client: TestClient, clock: FakeClock) -> None:
+    give_up(client, start(client, "fx-gated")["id"])
+    assert card_due_on(client, clock, "fx-gated") == 1
