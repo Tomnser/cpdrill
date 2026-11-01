@@ -1,0 +1,32 @@
+title: Dinner seating
+difficulty: 2
+tags: [permutations, brute-force]
+technique: Enumerating permutations with std::next_permutation
+target_minutes: 12
+limits: { time_ms: 1000 }
+checker: exact
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "p = {1, 2, 3}. How many times does the body of while (next_permutation(p.begin(), p.end())) { … } run?"
+      choices: ["6", "5", "3", "0"]
+      answer: 1
+      explain: "next_permutation rearranges first and then reports whether it found a next one, so the starting order {1, 2, 3} is never seen. Use do { … } while (next_permutation(…)) on a sorted start."
+    - prompt: "n = 9. Roughly how many arrangement-evaluation steps does trying all permutations take?"
+      choices: ["9! · 8 ≈ 3·10^6", "2^9 · 9 ≈ 4600", "9^9 ≈ 3.9·10^8", "9 · 8 = 72"]
+      answer: 0
+      explain: "9! = 362880 orders, each with 8 adjacent pairs. Brute force over permutations is fine up to about n = 10 or 11."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "With at most 9 guests, can you afford to try every order?"
+  - "Start from the sorted order and visit every permutation in lexicographic order. Which loop form makes sure the first one is visited too?"
+  - "do { evaluate; if (total > best) remember it; } while (next_permutation(p.begin(), p.end())); with best starting below any possible total and a strict >, the first optimum found is the lexicographically smallest."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [negative], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

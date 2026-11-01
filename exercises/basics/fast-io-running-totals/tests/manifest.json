@@ -1,0 +1,27 @@
+{
+  "files": {
+    "edge-negative-overflow.in": "cce12bf21dbcb6ebef5e77b2945b793389a486a92af7991345ff873ea9b609da",
+    "edge-negative-overflow.out": "b046fa7350d60058ccb90ede4668c98ca5cd02ccc5decbc49e17f6f47c56802e",
+    "edge-past-int.in": "1e5a19a1336a07ff4593ae857b36983c56a298217553d011128dc9b21ce0afaa",
+    "edge-past-int.out": "1edaeb3e218a2f1fb8fc261f23168ca9f4b0012b4d07d7f57c2bec48c4d37e01",
+    "edge-single.in": "2e60a799db3c5f170731d16e52963bd9d945308fe612ced2cca6d202594bb958",
+    "edge-single.out": "4e2cc7e216ca6c001a03c32e5b25064ce9fe86f386ce1eada056423c9b585b3b",
+    "gen-01.in": "deb18b080ed080c6988a5f78ad3a17a26ed6950af10519bfa3672371af222feb",
+    "gen-01.out": "f42b275ea9fc774f86d2decdb0d4a9e1b231c58ddaf25888334012e55a2a82bb",
+    "gen-02.in": "ea319a27257ab16c159c250a2d25ab5fcb871029a824d69445d75e5cb4ad103a",
+    "gen-02.out": "09e8d43a32ca23eaf5331194b916831487c49c657d2f786a9dd98c2a7b0cd309",
+    "gen-03.in": "7e016ed41f875b3dff76a2d4236a9ac90560269db936f65c41e6e7fd458e0ee1",
+    "gen-03.out": "d44097192ea7240ad62ce765e5d4a39fb0a45a47c5481c4e68890e147acef86c",
+    "gen-04.in": "191f40d5b23de7f15820ba25c5682aac0d6a9abcfb9f7d2f6b108213a9eafa9b",
+    "gen-04.out": "6565ce08035d15a003182ecb3e0a9040d8109f856efb72e845b3b4caf081c939",
+    "gen-05.in": "8bbc2fc2b21d344f5981a453a3c0858ab818090fdb01e93e6bf0043571aca3da",
+    "gen-05.out": "9790fca584bf64ebfce3e67a4b0eca9dc2023774f78658925426ecbab223d378",
+    "gen-06.in": "0a86a5ecb4aa065f1ae0f7ac29ac0cdc8e4f5d0fb81579aceee7925e6cf77082",
+    "gen-06.out": "88a424cca4cad348f74656d15027278edae3ea1d38a842544cb699252720d78a",
+    "gen-07.in": "55cc3f3cf3dad9fee81cfdb29abef48a9abf1679ef444c2b275f0c07df857826",
+    "gen-07.out": "85bd878d6d1200f97825d448daa7b27c415eeae5c9aa76ad3af875d1de038f86",
+    "gen-08.in": "da5c60ad366f47d1f794b37b1a3ceaa809fa4a4a1aeab7676ec675f7568217b1",
+    "gen-08.out": "51c8b670ba4414541b93252601c5c91b3c0cf74f1af845e1f1278542f99d94dd"
+  },
+  "inputs": "b73186ccb62a479bbabc8ee7ea954bea21280880c953689fa2b5c27fbc0964dd"
+}

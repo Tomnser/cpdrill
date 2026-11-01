@@ -1,0 +1,34 @@
+title: Altitude levels
+difficulty: 2
+tags: [coordinate-compression, sorting]
+technique: Coordinate compression with sort + unique + erase
+target_minutes: 10
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "v = {1, 1, 2, 3, 3}. After auto it = unique(v.begin(), v.end()), what is v.size()?"
+      choices: ["3", "5", "It depends on the compiler", "2"]
+      answer: 1
+      explain: "unique only moves the distinct elements to the front and returns the new logical end; it cannot change the container's size. v.erase(it, v.end()) removes the leftovers."
+    - prompt: "Once vals is sorted and deduplicated, how do you find the level of x quickly?"
+      choices:
+        - "find(vals.begin(), vals.end(), x) - vals.begin()"
+        - "lower_bound(vals.begin(), vals.end(), x) - vals.begin()"
+        - "count(vals.begin(), vals.end(), x)"
+      answer: 1
+      explain: "lower_bound is a binary search, O(log n). find is a linear scan: O(n) per lookup, O(n^2) overall."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "The level of an altitude is determined by how many distinct altitudes are below it. Which list do you need to search in?"
+  - "Make a sorted copy without duplicates. How do you remove the duplicates of a sorted vector in two STL calls?"
+  - "sort, then vals.erase(unique(vals.begin(), vals.end()), vals.end()); the level of x is lower_bound(vals, x) - vals.begin() + 1."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [duplicates], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

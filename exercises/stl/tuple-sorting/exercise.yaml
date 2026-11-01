@@ -1,0 +1,39 @@
+title: Exam report cards
+difficulty: 2
+tags: [tuples, sorting, structured-bindings]
+technique: Sorting tuples and grouping with structured bindings
+target_minutes: 12
+limits: { time_ms: 1000 }
+checker: exact
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "How do tuples compare with <?"
+      choices:
+        - "Lexicographically: the first members, and the next only when those are equal"
+        - "By the sum of their members"
+        - "Member by member, all at once: a < b only if every member is smaller"
+      answer: 0
+      explain: "tuple and pair compare lexicographically, like strings. That is why a tuple of the sort keys, in priority order, is a complete comparator."
+    - prompt: "You want the highest score first but the subject name ascending. Which key tuple works with a plain sort?"
+      choices:
+        - "(student, score, subject)"
+        - "(student, -score, subject)"
+        - "(student, subject, -score)"
+      answer: 1
+      explain: "Negating a numeric key reverses its order while the other keys stay ascending. The key order in the tuple is the priority order."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "If the records are sorted so that each student's best result comes first in their group, one pass produces the report. What key order does that need?"
+  - "Tuples compare member by member. How can a single member be sorted in descending order?"
+  - "Sort tuples (student, -score, subject); walk the groups with for (auto& [student, neg, subject] : rows), take the first row of each group as the best and sum the scores in a long long."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [one-student], count: 1 }
+    - { args: [ties], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

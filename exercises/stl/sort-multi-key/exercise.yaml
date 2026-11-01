@@ -1,0 +1,35 @@
+title: Contest standings
+difficulty: 2
+tags: [sorting, comparators]
+technique: std::sort with a multi-key lambda comparator
+target_minutes: 10
+limits: { time_ms: 1000 }
+checker: exact
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "What must a sort comparator cmp(a, b) return when a and b are equal on every key?"
+      choices: ["true", "false", "Either: it does not matter", "a.name < b.name"]
+      answer: 1
+      explain: "std::sort needs a strict weak ordering: cmp(a, a) must be false. Returning true for equal elements (for example with <=) is undefined behaviour and can crash with many equal keys."
+    - prompt: "Keys: solved (higher first), then penalty (lower first). Which lambda body is right?"
+      choices:
+        - "return a.solved > b.solved || a.penalty < b.penalty;"
+        - "if (a.solved != b.solved) return a.solved > b.solved; return a.penalty < b.penalty;"
+        - "return a.solved >= b.solved && a.penalty <= b.penalty;"
+      answer: 1
+      explain: "A later key may only decide when every earlier key is equal. The first version lets penalty override a difference in solved."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Read all teams into a vector of structs, then sort once. What decides the order between two teams?"
+  - "Compare key by key: return on the first key that differs, and only fall through when it is equal."
+  - "Penalties go up to 10^12, so store them as long long. The final tie-break is the name, ascending."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [ties], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

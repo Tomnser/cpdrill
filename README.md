@@ -34,7 +34,9 @@ Shortcuts on an exercise page: `Cmd+Enter` runs the samples, and `Cmd+Shift+Ente
 ./cpdrill validate algorithms/my-exercise             # must pass before committing
 ```
 
-`make validate` checks every exercise. Generated hidden tests (`tests/hidden/gen-*`) are
+The full guide is [AUTHORING.md](AUTHORING.md). Every exercise ships known-wrong solutions in
+`wrong/` (overflow, off-by-one, too slow, …), and `validate` fails unless the hidden tests reject
+each one with the verdict it declares. `make validate` checks every exercise. Generated hidden tests (`tests/hidden/gen-*`) are
 gitignored and rebuilt with `make build-tests`, which skips exercises whose inputs are
 unchanged. The committed `tests/manifest.json` pins every hidden file's hash. `validate`
 regenerates the tests and fails on any difference. If a difference is intended, record it with:

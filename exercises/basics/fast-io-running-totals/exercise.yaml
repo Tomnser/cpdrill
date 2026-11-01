@@ -1,0 +1,29 @@
+title: Meter readings
+difficulty: 1
+tags: [fast-io, overflow]
+technique: Fast I/O and 64-bit sums
+target_minutes: 5
+limits: { time_ms: 400 }
+checker: tokens
+reasoning:
+  questions:
+    - prompt: "Which change makes reading 10^6 integers with cin roughly ten times faster?"
+      choices:
+        - "ios::sync_with_stdio(false) and cin.tie(nullptr)"
+        - "Reading into long long instead of int"
+        - "Using endl instead of '\\n'"
+        - "Declaring the variables global"
+      answer: 0
+      explain: "By default cin/cout stay synchronised with C stdio and cin flushes cout before every read. Turning both off lets the streams buffer. endl does the opposite: it flushes on every line."
+hints:
+  - "There are up to 10^6 numbers in and 10^6 lines out, with a 400 ms limit. What does the default iostream setup cost?"
+  - "How large can a running total get? Which type holds it?"
+  - "Call ios::sync_with_stdio(false) and cin.tie(nullptr) first, keep the total in a long long, and end lines with '\\n', not endl."
+tests:
+  generate:
+    - { args: [small], count: 5 }
+    - { args: [extreme], count: 1 }
+    - { args: [max], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 200

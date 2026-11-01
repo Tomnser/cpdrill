@@ -1,0 +1,31 @@
+title: Trending hashtags
+difficulty: 2
+tags: [hash-map, counting]
+technique: Frequency counting with map / unordered_map
+target_minutes: 10
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "unordered_map<string, int> cnt; cnt does not contain \"x\". What does ++cnt[\"x\"] do?"
+      choices:
+        - "Inserts \"x\" with value 0, then increments it to 1"
+        - "Throws std::out_of_range"
+        - "Undefined behaviour: the key is missing"
+        - "Nothing: operator[] only reads"
+      answer: 0
+      explain: "operator[] inserts a value-initialised element (0 for int) when the key is missing, so ++cnt[w] is the whole counting step. at() is the variant that throws."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "For each hashtag you need its count so far, in about O(1). Which container maps a string to a number?"
+  - "operator[] creates a missing key with value 0, so incrementing it counts. When do you print: before or after the increment?"
+  - "Count with ++cnt[w] and print the new value. At the end, pick the largest count, breaking ties by the smaller string; map iterates keys in sorted order."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [distinct], count: 2 }
+    - { args: [max], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

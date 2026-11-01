@@ -1,0 +1,28 @@
+title: Python's range in C++
+kind: function
+difficulty: 1
+tags: [loops, off-by-one]
+technique: Loops with a step and an exclusive bound
+target_minutes: 6
+limits: { time_ms: 1000 }
+function:
+  signature: "vector<long long> py_range(long long start, long long stop, long long step)"
+reasoning:
+  questions:
+    - prompt: "start = 10, stop = 0, step = -3. How many values does range produce?"
+      choices: ["3", "4", "0: start is already past stop", "Infinitely many"]
+      answer: 1
+      explain: "10, 7, 4, 1. With a negative step the loop runs while the value is still greater than stop; 0 itself is never included."
+hints:
+  - "The loop condition depends on the sign of step. Which comparison is right for each sign, and is stop ever included?"
+  - "start, stop and step go up to 10^18 in absolute value. Which type does the loop variable need?"
+  - "Loop while (step > 0 ? x < stop : x > stop), adding step each time, with x a long long."
+tests:
+  generate:
+    - { args: [small], count: 6 }
+    - { args: [exact], count: 2 }
+    - { args: [huge], count: 2 }
+    - { args: [max], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

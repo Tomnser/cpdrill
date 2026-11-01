@@ -1,0 +1,34 @@
+title: Synchronised traffic lights
+difficulty: 2
+tags: [numeric, gcd-lcm, overflow]
+technique: "<numeric>: accumulate, gcd, lcm with an overflow cap"
+target_minutes: 12
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "vector<long long> v; what type does accumulate(v.begin(), v.end(), 0) add in?"
+      choices: ["long long", "int", "double", "The type of the largest element"]
+      answer: 1
+      explain: "accumulate's result type is the type of the initial value. 0 is an int, so every partial sum is converted to int. Write 0LL."
+    - prompt: "a and b are below 10^18 and lcm(a, b) is too. Why can a * b / gcd(a, b) still be wrong?"
+      choices:
+        - "Integer division rounds down"
+        - "a * b can overflow long long before the division"
+        - "gcd can return 0"
+      answer: 1
+      explain: "Divide first: a / gcd(a, b) * b. To detect a result above a limit without overflowing, compare a / g > LIMIT / b before multiplying (or compute in __int128)."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Each answer is a fold over the periods: the sum, the gcd and the lcm. What is the neutral starting value of each?"
+  - "The sum needs 64 bits, and so does the initial value you pass to accumulate. gcd starts from 0 because gcd(0, x) = x."
+  - "Fold lcm as L = L / gcd(L, p) * p, but first check whether L / gcd(L, p) > 10^18 / p; once it is, the answer is -1."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [big-lcm], count: 3 }
+stress:
+  gen_args: [small]
+  iterations: 300

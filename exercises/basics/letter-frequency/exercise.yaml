@@ -1,0 +1,28 @@
+title: Letter census
+kind: function
+difficulty: 1
+tags: [strings, counting]
+technique: Frequency array indexed by c - 'a'
+target_minutes: 6
+limits: { time_ms: 1000 }
+checker: exact
+function:
+  signature: "string letter_census(const string& text)"
+reasoning:
+  questions:
+    - prompt: "count = 12. What does result += char('0' + count) append?"
+      choices: ["\"12\"", "'<' (the character 12 places after '0')", "'2'", "Nothing: it does not compile"]
+      answer: 1
+      explain: "'0' + count is just a character code: '0' + 12 is '<'. Use to_string(count) for numbers with more than one digit."
+hints:
+  - "There are only 26 letters. How can a letter become an array index?"
+  - "Lower-case every letter first, and only count characters that are letters."
+  - "int cnt[26]: for each c with isalpha, ++cnt[tolower(c) - 'a']; then for i in 0..25 with cnt[i] > 0 append char('a' + i) and to_string(cnt[i])."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [skewed], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

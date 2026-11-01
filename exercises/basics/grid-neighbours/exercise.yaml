@@ -1,0 +1,28 @@
+title: Mine counts on a grid
+kind: function
+difficulty: 1
+tags: [grids, direction-arrays]
+technique: Neighbour iteration with dx/dy arrays
+target_minutes: 8
+limits: { time_ms: 1000 }
+checker: exact
+function:
+  signature: "vector<string> count_mines(const vector<string>& grid, int k)"
+reasoning:
+  questions:
+    - prompt: "How many neighbours does the top-left corner cell have with k = 8?"
+      choices: ["2", "3", "5", "8"]
+      answer: 1
+      explain: "Right, down and down-right. Every neighbour candidate must be checked against all four borders before grid[nr][nc] is read."
+hints:
+  - "Writing eight if-statements by hand is where the bugs come from. How can you list the directions once?"
+  - "Keep two arrays of row and column offsets; for k = 4 use only the first four entries."
+  - "dr = {-1, 1, 0, 0, -1, -1, 1, 1}, dc = {0, 0, -1, 1, -1, 1, -1, 1}; skip a neighbour unless 0 <= nr < R and 0 <= nc < C."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [line], count: 2 }
+    - { args: [max], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

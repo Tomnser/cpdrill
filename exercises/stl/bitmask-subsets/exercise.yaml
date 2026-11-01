@@ -1,0 +1,36 @@
+title: Smallest covering team
+difficulty: 3
+tags: [bitmasks, brute-force]
+technique: Subset enumeration with bitmasks and __builtin_popcount
+target_minutes: 15
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "unsigned long long m = 1 << 40; — what is wrong?"
+      choices:
+        - "Nothing"
+        - "1 is an int, so the shift is done in 32 bits: undefined behaviour"
+        - "Shifts are not allowed on unsigned types"
+        - "It sets bit 41, not bit 40"
+      answer: 1
+      explain: "The type of a shift is the type of its left operand. 1 << 40 shifts an int by more than its width, which is undefined; write 1ULL << 40."
+    - prompt: "x is an unsigned long long with bits above 31 set. What does __builtin_popcount(x) count?"
+      choices: ["All set bits of x", "Only the set bits of the low 32 bits", "It does not compile"]
+      answer: 1
+      explain: "__builtin_popcount takes an unsigned int, so x is truncated. Use __builtin_popcountll (or std::popcount in C++20)."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "With at most 20 candidates, how many teams are there in total?"
+  - "Represent a team as an n-bit number and each candidate's skills as a 60-bit number. How do you get the skills of a whole team?"
+  - "For every mask from 1 to 2^n - 1, OR the skill masks of its members (built with 1ULL << j); keep the smallest __builtin_popcount(mask) whose OR is all m bits, and count how many reach it."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 3 }
+    - { args: [high-skills], count: 2 }
+    - { args: [impossible], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

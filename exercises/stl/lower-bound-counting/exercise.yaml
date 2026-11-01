@@ -1,0 +1,31 @@
+title: Price filter
+difficulty: 2
+tags: [binary-search, sorting]
+technique: std::lower_bound / std::upper_bound on a sorted vector
+target_minutes: 10
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "v = {2, 4, 4, 4, 7} (sorted). Which expression counts the elements equal to 4?"
+      choices:
+        - "upper_bound(v.begin(), v.end(), 4) - lower_bound(v.begin(), v.end(), 4)"
+        - "lower_bound(v.begin(), v.end(), 4) - v.begin()"
+        - "upper_bound(v.begin(), v.end(), 4) - upper_bound(v.begin(), v.end(), 4)"
+        - "find(v.begin(), v.end(), 4) - v.begin()"
+      answer: 0
+      explain: "lower_bound(x) is the first element >= x and upper_bound(x) the first element > x, so [lower_bound(x), upper_bound(x)) is exactly the run of x."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "With 2·10^5 queries, scanning all prices per query is too slow. What can you do to the prices once?"
+  - "In a sorted vector, how many elements are < l? How many are <= r?"
+  - "Sort once; the answer is upper_bound(r) - lower_bound(l), and 0 when l > r."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [duplicates], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

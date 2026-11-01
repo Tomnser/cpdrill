@@ -22,6 +22,8 @@ DEBRIEF = "debrief.md"
 SPEC_FILE = "exercise.yaml"
 CHECKER = "checker.py"
 TESTS_DIR = "tests"
+WRONG_DIR = "wrong"
+"""Known-wrong solutions the tests must reject; see `validate._wrong_solution_issues`."""
 
 
 @dataclass(frozen=True)

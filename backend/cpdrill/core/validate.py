@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from cpdrill.core.exercise import DEBRIEF, STATEMENT, Exercise, Role
+from cpdrill.core.exercise import DEBRIEF, STATEMENT, WRONG_DIR, Exercise, Role
 from cpdrill.core.judge import Verdict, build_program, judge
 from cpdrill.core.languages.base import BuildProfile, Language
 from cpdrill.core.loader import discover
@@ -24,12 +25,21 @@ from cpdrill.core.testgen import (
     hash_files,
     install,
 )
-from cpdrill.core.tests_io import MissingOutputError, TestGroup, group_dir, load_cases
+from cpdrill.core.tests_io import (
+    MissingOutputError,
+    TestCase,
+    TestGroup,
+    group_dir,
+    load_cases,
+)
 
 Level = Literal["error", "warning"]
 TEXT_SUFFIXES = {".yaml", ".md", ".cpp", ".py", ".h"}
 SLOW_FRACTION = 0.5
 """Warn when the reference solution needs more than this share of the time limit."""
+MIN_WRONG_SOLUTIONS = 2
+EXPECT_LINE = re.compile(r"// expect: ((?:WA|TLE|RE)(?:\|(?:WA|TLE|RE))*)")
+"""First line of every `wrong/*.cpp`: the verdict(s) the tests must give it, e.g. `WA|RE`."""
 
 
 @dataclass(frozen=True)
@@ -109,8 +119,62 @@ def check_exercise(exercise: Exercise, reference: Language, *, accept: bool = Fa
         if not build.ok:
             issues.append(Issue("error", f"starter does not compile:\n{build.log}"))
 
+    issues += _wrong_solution_issues(exercise, reference, cases)
     if exercise.spec.stress is not None:
         issues += _stress_issues(exercise, reference, solution)
+    return issues
+
+
+def _wrong_solution_issues(
+    exercise: Exercise, reference: Language, cases: list[TestCase]
+) -> list[Issue]:
+    """Every known-wrong solution in `wrong/` must be rejected by the hidden tests alone, with
+    the verdict it declares.
+
+    This is what proves the tests are strong: an overflow, off-by-one or too-slow solution that
+    gets AC means a hidden test is missing. Samples do not count: they may show a trap to define
+    the semantics, but the hidden set must catch it on its own.
+    """
+    hidden = [case for case in cases if case.group is TestGroup.HIDDEN]
+    sources = sorted(exercise.path(WRONG_DIR).glob(f"*{reference.source_ext}"))
+    if len(sources) < MIN_WRONG_SOLUTIONS:
+        return [
+            Issue(
+                "error",
+                f"{WRONG_DIR}/ has {len(sources)} known-wrong solution(s), at least "
+                f"{MIN_WRONG_SOLUTIONS} are required: add the bugs the tests must catch "
+                "(see AUTHORING.md)",
+            )
+        ]
+    issues = []
+    for path in sources:
+        name = f"{WRONG_DIR}/{path.name}"
+        code = path.read_text(encoding="utf-8")
+        match = EXPECT_LINE.fullmatch(code.partition("\n")[0].rstrip())
+        if match is None:
+            issues.append(
+                Issue(
+                    "error",
+                    f"{name} must start with a line like `// expect: WA` or `// expect: WA|RE`",
+                )
+            )
+            continue
+        expected = {Verdict(v) for v in match.group(1).split("|")}
+        report = judge(exercise, reference, code, hidden, stop_on_failure=True)
+        verdict = report.verdict
+        if verdict is Verdict.CE:
+            issues.append(Issue("error", f"{name} does not compile:\n{report.build.log}"))
+        elif verdict is Verdict.AC:
+            issues.append(Issue("error", f"{name} passes every hidden test: none catches this bug"))
+        elif verdict not in expected:
+            failed = report.outcomes[-1]
+            issues.append(
+                Issue(
+                    "error",
+                    f"{name} gets {verdict} on {failed.case.group}/{failed.case.name}, "
+                    f"expected {match.group(1)}: {failed.message}",
+                )
+            )
     return issues
 
 

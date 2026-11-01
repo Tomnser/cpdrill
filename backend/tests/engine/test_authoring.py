@@ -110,3 +110,30 @@ def test_cli_new_then_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     checked = cli.invoke(app, ["validate"])
     assert checked.exit_code == 1
     assert "still contains the CPDRILL-PLACEHOLDER marker" in checked.output
+
+
+def test_validate_requires_wrong_solutions_to_be_rejected(
+    copied_exercise: Load, cpp: CppLanguage
+) -> None:
+    exercise = copied_exercise("basics/fx-sum")
+    build_tests(exercise, cpp)
+    wrong = exercise.root / "wrong"
+    (wrong / "int-sum.cpp").rename(wrong / "int-sum.txt")
+    messages = [i.message for i in check_exercise(exercise, cpp) if i.level == "error"]
+    assert any(m.startswith("wrong/ has 1 known-wrong solution(s), at least 2") for m in messages)
+
+    # OFF_FOR_THREE fails sample/01 (n = 3) but no hidden test: samples do not count.
+    (wrong / "accepted.cpp").write_text("// expect: WA\n" + OFF_FOR_THREE)
+    (wrong / "no-header.cpp").write_text(OFF_FOR_THREE)
+    off_by_one = exercise.read_text("solution.cpp").replace("sum <<", "sum + 1 <<")
+    (wrong / "other-verdict.cpp").write_text("// expect: TLE\n" + off_by_one)
+    (wrong / "broken.cpp").write_text("// expect: WA|RE\nint main() {")
+    (wrong / "off-by-one.cpp").write_text("// expect: RE|WA\n" + off_by_one)
+    messages = sorted(i.message for i in check_exercise(exercise, cpp) if i.level == "error")
+    assert [m.split(" ")[0] for m in messages] == [
+        "wrong/accepted.cpp", "wrong/broken.cpp", "wrong/no-header.cpp", "wrong/other-verdict.cpp",
+    ]  # fmt: skip
+    assert messages[0].endswith("passes every hidden test: none catches this bug")
+    assert messages[1].startswith("wrong/broken.cpp does not compile")
+    assert "must start with a line like `// expect: WA`" in messages[2]
+    assert messages[3].startswith("wrong/other-verdict.cpp gets WA on hidden/edge-01, expected TLE")

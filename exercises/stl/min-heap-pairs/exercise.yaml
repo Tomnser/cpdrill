@@ -1,0 +1,32 @@
+title: Bank tellers
+difficulty: 2
+tags: [priority-queue, simulation]
+technique: priority_queue min-heap of pairs with greater<>
+target_minutes: 10
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "priority_queue<pair<long long, int>> pq; — which element does pq.top() return?"
+      choices: ["The smallest pair", "The largest pair", "The pair pushed first", "The pair pushed last"]
+      answer: 1
+      explain: "std::priority_queue is a max-heap by default. For the smallest first, pass the comparator: priority_queue<T, vector<T>, greater<>>."
+    - prompt: "Two tellers become free at the same minute. With pairs (free_time, teller) in a min-heap, which one comes out first?"
+      choices: ["The one with the smaller number", "The one with the larger number", "Unspecified"]
+      answer: 0
+      explain: "Pairs compare lexicographically: the first members tie, so the second member decides. Putting the tie-break key second gives the rule for free."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "For each customer you need the teller that is free earliest. Which container gives the minimum quickly and lets you update it?"
+  - "Store (time the teller becomes free, teller number). What does the default priority_queue return first?"
+  - "Use priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>>, start with (0, j) for every teller, then pop, serve, and push (finish, j)."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [one-teller], count: 1 }
+    - { args: [equal-times], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

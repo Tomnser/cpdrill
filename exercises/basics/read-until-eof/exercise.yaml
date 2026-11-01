@@ -1,0 +1,28 @@
+title: Receipt totals
+difficulty: 1
+tags: [input-parsing, getline]
+technique: Reading lines until EOF
+target_minutes: 6
+limits: { time_ms: 1000 }
+checker: exact
+reasoning:
+  questions:
+    - prompt: "The input ends with a newline. What does `while (!cin.eof()) { getline(cin, line); … }` do after the last real line?"
+      choices:
+        - "Stops: eof() is already true"
+        - "Runs once more with an empty line, because eof() only becomes true after a read fails"
+        - "Throws an exception"
+      answer: 1
+      explain: "eof() reports that a previous read hit the end. After the last line has been read up to its newline, no read has hit the end yet, so the loop body runs once more and getline returns an empty string. Loop on the read itself: while (getline(cin, line))."
+hints:
+  - "You do not know how many lines there are. What does getline return when there is nothing left?"
+  - "An empty line is a receipt with no items. How do you read the numbers of one line without crossing into the next?"
+  - "Loop with while (getline(cin, line)), parse each line with an istringstream, and sum into a long long."
+tests:
+  generate:
+    - { args: [small], count: 8 }
+    - { args: [max], count: 2 }
+    - { args: [wide], count: 2 }
+stress:
+  gen_args: [small]
+  iterations: 300

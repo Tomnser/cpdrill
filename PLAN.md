@@ -1,6 +1,6 @@
 # cpdrill — Implementation Plan
 
-Status: **approved 2026-10-30**. Milestones 1–6 (core engine, UI skeleton, reasoned flow, SRS + drill + dashboard, template library + stress testing, AI review) are done, plus a draft-safety fix after M3 and two rule changes after M4 (review rules in drills, non-due cards only move earlier). A first-launch warm-up for fresh binaries followed M5. **M7 (the other 25 seed exercises, AUTHORING.md, the new-exercise skill) is next and not started.** Changes made during implementation are marked *(changed in Mn)*.
+Status: **approved 2026-10-30**. Milestones 1–6 (core engine, UI skeleton, reasoned flow, SRS + drill + dashboard, template library + stress testing, AI review) are done, plus a draft-safety fix after M3 and two rule changes after M4 (review rules in drills, non-due cards only move earlier). A first-launch warm-up for fresh binaries followed M5. **M7 part 1 is done:** AUTHORING.md, the new-exercise skill, known-wrong solutions checked by `validate`, and all basics and stl seed exercises (6 + 10). **M7 part 2 (the other 11 algorithms exercises) is next.** Changes made during implementation are marked *(changed in Mn)*.
 
 ---
 
@@ -219,6 +219,7 @@ Validation inside the schema (Pydantic validators): every question has exactly o
   - `validate` regenerates the whole hidden set into a temp dir and fails when the inputs are stale, the regenerated files differ from the manifest, or the files on disk differ from it. `validate --accept` installs the regenerated files and rewrites the manifest instead.
 - With no argument, `cpdrill build-tests` and `cpdrill validate` process every exercise. An argument is either a path or `<track>/<id>`.
 - `cpdrill new` scaffolds a working a+b example marked `CPDRILL-PLACEHOLDER`. `validate` fails until every marker has been removed, so a scaffold cannot be committed by accident.
+- *(changed in M7)* **Known-wrong solutions** `wrong/*.cpp` (at least 2 per exercise, same form as `solution.cpp`): each starts with `// expect: V[|V…]` (V ∈ WA, TLE, RE) and contains one realistic bug (int overflow, off-by-one, missing optimisation → TLE, wrong STL semantics, missing degenerate case, UB). `validate` judges each on the **hidden tests only** and fails when one passes them all, does not compile, or gets a verdict it does not declare. Reason: "strong hidden tests" was a claim nothing checked; this makes it a property `make validate` enforces, and a passing wrong solution means a missing test. Samples are excluded because they may show a trap to define the semantics, while the hidden set must catch it on its own. `wrong/` is not part of the manifest inputs (it does not change the tests) and is never served by the API. The scaffold includes two example wrong solutions.
 
 **Function exercises:** `harness.cpp` starts with `#include <bits/stdc++.h>`, `using namespace std;`, `#include "user.cpp"`, so the user's file can contain just the function. The app renders `function.signature` above the statement, so statements refer to it rather than repeating it.
 
@@ -308,6 +309,11 @@ Each milestone ends with `make validate`, `make test`, `make lint` and `make typ
 5. **Template library + export, stress testing + custom tests.**
 6. **AI review.**
 7. **The other 25 seed exercises** (6 basics, 10 stl, 12 algorithms in total), `AUTHORING.md`, `.claude/skills/new-exercise/SKILL.md`, `CLAUDE.md`.
+   - *Part 1 (done):* AUTHORING.md, the skill, the `wrong/` check (§4), wrong solutions for the three M1 seeds, and the remaining basics and stl exercises:
+     basics `python-range` (function; step and exclusive bound), `fast-io-running-totals` (10⁶ numbers in, 10⁶ lines out, 400 ms), `read-until-eof` (getline loop, empty lines count), `grid-neighbours` (function; 4/8 neighbours with offset arrays), `letter-frequency` (function; `c - 'a'` counts, multi-digit counts);
+     stl `sort-multi-key`, `lower-bound-counting`, `coordinate-compression`, `min-heap-pairs`, `frequency-map`, `next-permutation`, `bitmask-subsets`, `numeric-gcd-lcm`, `tuple-sorting`. Each has 3–4 wrong solutions, all rejected by hidden tests alone.
+   - *Part 2 (next):* the 11 remaining algorithms exercises, written with the skill.
+   - *(found in M7)* The fast-I/O exercise cannot reach the 10× TLE margin the guide asks for: synchronised streams need ~1.5 s CPU against ~70 ms unsynchronised (scanf/printf ~130 ms), so the limit is 400 ms (≈ 4× margin). Its generated tests are ~70 MB on disk (gitignored). Undefined behaviour in a wrong solution can also loop: `erase(end())` on a multiset hangs on the corrupted tree, so that file declares `WA|RE|TLE`.
 
 Every algorithms exercise ships with `gen.py` + `brute.cpp` and hidden tests that include max-size and overflow cases. Planned disguised exercises (4 of 12): two-pointers, binary search on the answer, Kruskal, LIS.
 

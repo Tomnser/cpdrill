@@ -72,14 +72,20 @@ The review prompt is `backend/cpdrill/core/prompts/review.md`.
 
 ```bash
 ./cpdrill new <track>/<id> --kind stdio      # or --kind function; track: basics | stl | algorithms
-# fill in exercise.yaml, statement.md, solution.cpp, tests/sample/, tests/hidden/edge-*.in,
-# gen.py (+ tests.generate), brute.cpp, and for function exercises harness.cpp + starter.cpp
+# fill in exercise.yaml, statement.md, solution.cpp, wrong/*.cpp, tests/sample/,
+# tests/hidden/edge-*.in, gen.py (+ tests.generate), brute.cpp, and for function exercises
+# harness.cpp + starter.cpp
 ./cpdrill build-tests <track>/<id>           # generated hidden tests + tests/manifest.json
 ./cpdrill validate <track>/<id>              # must pass; fails while CPDRILL-PLACEHOLDER remains
 ```
 
-- The schema is in PLAN.md §4 (`core/schema.py` is the source of truth). Only `title` and
-  `technique` are required.
+- [AUTHORING.md](AUTHORING.md) is the authoring guide and quality bar; the
+  `.claude/skills/new-exercise` skill walks through it. The schema is in PLAN.md §4
+  (`core/schema.py` is the source of truth). Only `title` and `technique` are required.
+- `wrong/*.cpp` are known-wrong solutions (≥ 2, one bug each: overflow, off-by-one, too slow, …).
+  Each starts with `// expect: WA` (or `TLE`, `RE`, `WA|RE`, …); `validate` judges them on the
+  hidden tests only and fails if one passes, does not compile or gets another verdict. When one
+  passes, strengthen the tests; never weaken the wrong solution.
 - Generated `tests/hidden/gen-*` files are gitignored and rebuilt deterministically; commit
   `tests/manifest.json`, which pins their hashes. If a regenerated difference is intended, run
   `./cpdrill validate --accept`.
