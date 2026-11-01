@@ -14,6 +14,8 @@ from cpdrill.core.loader import load_exercise
 from cpdrill.db.database import Database
 
 REAL_DATA = (INSTALL_ROOT / "var").resolve()
+UNREACHABLE_API = "http://127.0.0.1:9"
+"""The discard port: an Anthropic client that was not given a mock transport fails locally."""
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -28,6 +30,17 @@ def _never_the_real_database() -> Iterator[None]:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Database, "__init__", guarded)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _never_the_real_api() -> Iterator[None]:
+    """No test calls the Anthropic API: without a key the app has no reviewer (tests pass a
+    fake one), and a client created anyway is pointed at a local port that refuses."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+            patch.delenv(name, raising=False)
+        patch.setenv("ANTHROPIC_BASE_URL", UNREACHABLE_API)
         yield
 
 

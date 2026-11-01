@@ -22,3 +22,11 @@ link_flags = ["-Wl,-stack_size,0x10000000"]
 [judge]
 debug_time_factor = 5       # sanitizer runs get this many times the time limit
 cache_limit_mb = 500        # compiled binaries are evicted (oldest first) above this size
+
+[review]
+# The AI review is shown only while ANTHROPIC_API_KEY is set in the server's environment.
+# Its prompt is backend/cpdrill/core/prompts/review.md, read again for every review.
+model = "claude-sonnet-5-5"
+effort = "high"             # low | medium | high | xhigh | max
+max_tokens = 16000
+fallback = true             # a declined request is retried on another model by the API

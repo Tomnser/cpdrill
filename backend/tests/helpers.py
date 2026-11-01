@@ -10,6 +10,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from cpdrill.core.config import Config, PathsConfig
+from cpdrill.core.review import Reviewer
 from cpdrill.main import create_app
 
 FIXTURES = Path(__file__).parent / "fixtures" / "exercises"
@@ -51,15 +52,18 @@ def make_client(
     frontend: Path | None = None,
     clock: FakeClock | None = None,
     background: Callable[[Callable[[], None]], None] = inline,
+    reviewer: Reviewer | None = None,
 ) -> TestClient:
     """An API client on its own data directory (fresh database, fresh build cache).
 
-    Stress jobs run inline by default, so a test sees them finished without waiting.
+    Stress jobs run inline by default, so a test sees them finished without waiting. AI review
+    is off unless a (fake) `reviewer` is passed: the session clears ANTHROPIC_API_KEY.
     """
     config = Config(root=root, paths=PathsConfig(exercises=exercises))
-    if clock is None:
-        return TestClient(create_app(config, frontend=frontend, background=background))
-    return TestClient(create_app(config, frontend=frontend, clock=clock, background=background))
+    options: dict[str, Any] = {"frontend": frontend, "background": background, "reviewer": reviewer}
+    if clock is not None:
+        options["clock"] = clock
+    return TestClient(create_app(config, **options))
 
 
 def call(client: TestClient, method: str, path: str, expect: int = 200, **body: Any) -> Any:

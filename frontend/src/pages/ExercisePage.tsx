@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import type { AttemptView, ExerciseDetail, JudgeResult } from "../api/client";
-import { type JudgeAction, useAttempt, useAttemptActions, useExercise, useJudge } from "../api/queries";
+import {
+  type JudgeAction,
+  useAttempt,
+  useAttemptActions,
+  useExercise,
+  useJudge,
+  useReviewStatus,
+} from "../api/queries";
 import { AttemptTimer } from "../components/AttemptTimer";
 import { CodeEditor, type EditorHandle } from "../components/CodeEditor";
 import { DebriefPanel } from "../components/DebriefPanel";
@@ -10,6 +17,7 @@ import { HintsPanel } from "../components/HintsPanel";
 import { LibrarySaveButton } from "../components/LibrarySaveButton";
 import { ReasoningPanel } from "../components/ReasoningPanel";
 import { ResultsPanel } from "../components/ResultsPanel";
+import { ReviewPanel } from "../components/ReviewPanel";
 import { Statement } from "../components/Statement";
 import { StressPanel } from "../components/StressPanel";
 import { useDraftAutosave } from "../hooks/useDraftAutosave";
@@ -65,7 +73,7 @@ export function ExerciseSession({ exerciseId, drillAttemptId }: SessionProps) {
 const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
-type Tab = "results" | "reasoning" | "hints" | "stress" | "debrief";
+type Tab = "results" | "reasoning" | "hints" | "stress" | "review" | "debrief";
 
 const STATUS_LABEL: Record<AttemptView["status"], string> = {
   locked: "Reasoning first",
@@ -102,6 +110,8 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
   // Kept here so that the job survives switching tabs.
   const [stressJob, setStressJob] = useState<number | null>(null);
   const judge = useJudge(exercise.id, attempt.id);
+  // Hidden unless the server has an API key.
+  const reviewStatus = useReviewStatus();
   const editor = useRef<EditorHandle | null>(null);
   const codeRef = useRef(code);
   const locked = attempt.status === "locked";
@@ -167,6 +177,7 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
     ...(attempt.questions.length > 0 && !locked ? [{ id: "reasoning" as const, label: "Reasoning" }] : []),
     ...(attempt.hints_total > 0 ? [{ id: "hints" as const, label: `Hints ${attempt.hints.length}/${attempt.hints_total}` }] : []),
     { id: "stress", label: exercise.stress_iterations !== null ? "Stress" : "Custom tests" },
+    ...(reviewStatus.data?.enabled ? [{ id: "review" as const, label: "AI review" }] : []),
     { id: "debrief", label: "Debrief" },
   ];
 
@@ -316,6 +327,15 @@ function Workspace({ exercise, attempt, actions, inDrill }: WorkspaceProps) {
                 )}
                 <CustomTestsPanel exerciseId={exercise.id} />
               </>
+            )}
+            {tab === "review" && reviewStatus.data?.enabled && (
+              <ReviewPanel
+                attempt={attempt}
+                model={reviewStatus.data.model}
+                language={exercise.language}
+                getCode={() => codeRef.current}
+                onJump={jump}
+              />
             )}
             {tab === "debrief" && <DebriefPanel attempt={attempt} onGiveUp={giveUp} busy={busy} />}
           </div>

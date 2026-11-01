@@ -11,8 +11,19 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from cpdrill.api.routers import attempts, drills, exercises, judge, library, meta, stats, stress
+from cpdrill.api.routers import (
+    attempts,
+    drills,
+    exercises,
+    judge,
+    library,
+    meta,
+    reviews,
+    stats,
+    stress,
+)
 from cpdrill.core.config import INSTALL_ROOT, Config, PathsConfig, load_config
+from cpdrill.core.review import Reviewer, ReviewFailed
 from cpdrill.services.attempts import AttemptConflict, AttemptNotFound, InvalidAnswer
 from cpdrill.services.catalog import ExerciseNotFound
 from cpdrill.services.clock import Clock, utc_now
@@ -22,6 +33,7 @@ from cpdrill.services.drills import DrillConflict, DrillNotFound, NoMatchingExer
 from cpdrill.services.judging import TestNotFound, TestsNotBuilt
 from cpdrill.services.languages import LanguageUnavailable
 from cpdrill.services.library import LibraryLocked
+from cpdrill.services.reviews import ReviewUnavailable
 from cpdrill.services.stress import Background, StressJobNotFound, StressUnavailable, in_thread
 
 FRONTEND_DIST = INSTALL_ROOT / "frontend" / "dist"
@@ -41,6 +53,8 @@ ERROR_STATUS: dict[type[Exception], int] = {
     LibraryLocked: 423,
     StressJobNotFound: 404,
     StressUnavailable: 409,
+    ReviewUnavailable: 503,
+    ReviewFailed: 502,
 }
 
 
@@ -50,12 +64,14 @@ def create_app(
     frontend: Path | None = FRONTEND_DIST,
     clock: Clock = utc_now,
     background: Background = in_thread,
+    reviewer: Reviewer | None = None,
 ) -> FastAPI:
-    """`background` runs stress jobs (a thread); tests pass one that runs them inline."""
+    """`background` runs stress jobs (a thread); tests pass one that runs them inline.
+    `reviewer` answers AI reviews; tests pass a fake, else it comes from ANTHROPIC_API_KEY."""
     app = FastAPI(title="cpdrill", version="0.1.0")
     settings = config if config is not None else load_config()
-    app.state.services = build_services(settings, clock, background)
-    routers = (meta, exercises, attempts, judge, drills, stats, library, stress)
+    app.state.services = build_services(settings, clock, background, reviewer)
+    routers = (meta, exercises, attempts, judge, drills, stats, library, stress, reviews)
     for router in (module.router for module in routers):
         app.include_router(router)
     app.include_router(exercises.custom_test_router)

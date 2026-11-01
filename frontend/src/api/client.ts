@@ -25,6 +25,9 @@ export type LibraryView = Schemas["LibraryView"];
 export type LibraryEntryView = Schemas["LibraryEntryView"];
 export type LibraryVersionView = Schemas["LibraryVersionView"];
 export type LibrarySaved = Schemas["LibrarySaved"];
+export type ReviewStatusView = Schemas["ReviewStatusView"];
+export type ReviewView = Schemas["ReviewView"];
+export type ReviewIssueView = Schemas["ReviewIssueView"];
 
 export const api = createClient<paths>({ baseUrl: "" });
 

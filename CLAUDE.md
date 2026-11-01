@@ -11,9 +11,10 @@ record changes there as *(changed in Mn)*.
 frontend/ (React, Vite, Monaco)  ──HTTP JSON on 127.0.0.1──▶  backend/cpdrill/
   api/        thin FastAPI routers: parse request → call a service → return a view
   services/   use cases: attempts, judging, drills, stats, library, stress jobs, custom
-              tests; build views and apply policy
+              tests, AI reviews; build views and apply policy
   core/       pure logic + the compile/run engine (schema, loader, languages, runner,
-              checkers, judge, stress, reasoning, grading, srs, drill, stats, library_export)
+              checkers, judge, stress, reasoning, grading, srs, drill, stats, library_export,
+              review: prompt, schemas and the Anthropic call)
   db/         SQLite repositories returning frozen dataclasses; numbered migrations
 exercises/<track>/<id>/   data only: exercise.yaml, statement.md, solution.cpp, tests/, …
 ```
@@ -61,6 +62,11 @@ from `tests/helpers.py` passed to `make_client(…, clock=…)`, never with real
 run in a background thread in the app but inline under `make_client` (its `background=` hook).
 `make api-types` builds the app on a temporary data dir (`main.openapi_schema()`) for the same
 reason: creating an app opens and migrates its database.
+
+**Tests never call the Anthropic API.** The AI review exists only while `ANTHROPIC_API_KEY` is set;
+`tests/conftest.py` clears it for the session. API tests pass a fake reviewer
+(`make_client(…, reviewer=…)`) and `AnthropicReviewer` is tested through an `httpx2.MockTransport`.
+The review prompt is `backend/cpdrill/core/prompts/review.md`.
 
 ## Adding an exercise
 

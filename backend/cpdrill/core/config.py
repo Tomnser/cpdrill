@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -42,11 +43,22 @@ class JudgeConfig(_Section):
     cache_limit_mb: int = Field(500, ge=1)
 
 
+class ReviewConfig(_Section):
+    """The AI review; it is offered only while `ANTHROPIC_API_KEY` is set."""
+
+    model: str = "claude-sonnet-5-5"
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+    max_tokens: int = Field(16000, ge=1024)
+    fallback: bool = True
+    """Let the API retry a declined request on another model (`fallbacks: "default"`)."""
+
+
 class Config(_Section):
     root: Path
     paths: PathsConfig = PathsConfig()
     cpp: CppConfig = CppConfig()
     judge: JudgeConfig = JudgeConfig()
+    review: ReviewConfig = ReviewConfig()
 
     @property
     def exercises_dir(self) -> Path:

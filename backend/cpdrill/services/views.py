@@ -387,3 +387,45 @@ class LibrarySaved(BaseModel):
     version: int
     created: bool
     """False when the code was identical to the current version, which is kept."""
+
+
+ReviewMode = Literal["socratic", "full"]
+ReviewSeverity = Literal["high", "medium", "low"]
+
+
+class ReviewStatusView(BaseModel):
+    enabled: bool
+    """False while ANTHROPIC_API_KEY is unset: the UI then hides the review."""
+    model: str | None
+
+
+class ReviewIssueView(BaseModel):
+    start_line: int
+    end_line: int
+    """Lines of the reviewed code (`ReviewView.code`), 1-based and clamped to it."""
+    severity: ReviewSeverity
+    question: str | None
+    """Socratic reviews ask a question instead of explaining."""
+    explanation: str | None
+    fix: str | None
+    """Full reviews only: replacement code for the region, if short."""
+
+
+class ReviewView(BaseModel):
+    id: int
+    attempt_id: int
+    submission_id: int
+    mode: ReviewMode
+    """socratic while the attempt is open (no code, no reference approach), else full."""
+    model: str
+    created_at: str
+    submission_kind: JudgeKind
+    verdict: str
+    code: str
+    """The code that was reviewed: the submission's, not the editor's current content."""
+    summary: str
+    issues: list[ReviewIssueView]
+    complexity: str
+    edge_cases: list[str]
+    idioms: list[str]
+    speed_tips: list[str]

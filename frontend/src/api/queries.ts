@@ -7,6 +7,7 @@ import {
   type DrillView,
   type JudgeResult,
   type LibrarySaved,
+  type ReviewView,
   type StressJobView,
   type TestResult,
   unwrap,
@@ -292,4 +293,31 @@ export function useStressActions(exerciseId: string, attemptId: number) {
       },
     }),
   };
+}
+
+export function useReviewStatus() {
+  return useQuery({
+    queryKey: ["review-status"],
+    queryFn: () => unwrap(api.GET("/api/review/status")),
+    staleTime: Infinity,
+  });
+}
+
+const reviewsKey = (attemptId: number) => ["reviews", attemptId];
+
+export function useReviews(attemptId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: reviewsKey(attemptId),
+    queryFn: () => unwrap(api.GET("/api/attempts/{attempt_id}/reviews", attemptPath(attemptId))),
+    enabled,
+  });
+}
+
+/** Socratic or full is decided by the server from the attempt's state. */
+export function useRequestReview(attemptId: number) {
+  const client = useQueryClient();
+  return useMutation<ReviewView, Error, void>({
+    mutationFn: () => unwrap(api.POST("/api/attempts/{attempt_id}/reviews", attemptPath(attemptId))),
+    onSuccess: () => void client.invalidateQueries({ queryKey: reviewsKey(attemptId) }),
+  });
 }

@@ -546,6 +546,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Status
+         * @description Whether AI review is available (ANTHROPIC_API_KEY set) and with which model.
+         */
+        get: operations["review_status_api_review_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attempt Reviews
+         * @description The attempt's stored reviews, newest first.
+         */
+        get: operations["attempt_reviews_api_attempts__attempt_id__reviews_get"];
+        put?: never;
+        /**
+         * Request Review
+         * @description Review the latest judged code: Socratic while the attempt is open, full once it ended.
+         *     The same submission is reviewed once per mode; asking again returns the stored review.
+         */
+        post: operations["request_review_api_attempts__attempt_id__reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/custom-tests/{test_id}": {
         parameters: {
             query?: never;
@@ -1042,6 +1087,70 @@ export interface components {
             explain: string | null;
             /** Text */
             text: string | null;
+        };
+        /** ReviewIssueView */
+        ReviewIssueView: {
+            /** Start Line */
+            start_line: number;
+            /** End Line */
+            end_line: number;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "high" | "medium" | "low";
+            /** Question */
+            question: string | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Fix */
+            fix: string | null;
+        };
+        /** ReviewStatusView */
+        ReviewStatusView: {
+            /** Enabled */
+            enabled: boolean;
+            /** Model */
+            model: string | null;
+        };
+        /** ReviewView */
+        ReviewView: {
+            /** Id */
+            id: number;
+            /** Attempt Id */
+            attempt_id: number;
+            /** Submission Id */
+            submission_id: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "socratic" | "full";
+            /** Model */
+            model: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Submission Kind
+             * @enum {string}
+             */
+            submission_kind: "run" | "submit" | "debug";
+            /** Verdict */
+            verdict: string;
+            /** Code */
+            code: string;
+            /** Summary */
+            summary: string;
+            /** Issues */
+            issues: components["schemas"]["ReviewIssueView"][];
+            /** Complexity */
+            complexity: string;
+            /** Edge Cases */
+            edge_cases: string[];
+            /** Idioms */
+            idioms: string[];
+            /** Speed Tips */
+            speed_tips: string[];
         };
         /** SampleView */
         SampleView: {
@@ -2087,6 +2196,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomTestView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_status_api_review_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStatusView"];
+                };
+            };
+        };
+    };
+    attempt_reviews_api_attempts__attempt_id__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_review_api_attempts__attempt_id__reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
                 };
             };
             /** @description Validation Error */
