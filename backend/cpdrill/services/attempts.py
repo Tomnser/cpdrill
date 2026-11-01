@@ -4,10 +4,10 @@ An attempt is locked while its reasoning gate is unanswered, active while coding
 an accepted Submit, an explicit give-up, or (drill attempts) when its deadline passes. Only then
 do the debrief, the reference solution and a disguised technique become visible.
 
-Ending an attempt derives its review grade and, for `srs: true` exercises, updates the
-exercise's SRS card in the same transaction. A card that is not due yet may only move earlier:
-again reschedules it as usual, hard reschedules it but keeps the due date if the new one would be
-later, and good and easy leave it unchanged.
+Ending an attempt derives its review grade (a Socratic AI review counts as a hint) and, for
+`srs: true` exercises, updates the exercise's SRS card in the same transaction. A card that is
+not due yet may only move earlier: again reschedules it as usual, hard reschedules it but keeps
+the due date if the new one would be later, and good and easy leave it unchanged.
 
 Modes:
 - practice: the starter file and the gate in authored order.
@@ -31,7 +31,7 @@ from cpdrill.core.judge import Verdict
 from cpdrill.core.languages.cpp import CppLanguage
 from cpdrill.core.reasoning import choice_order, displayed_order, gate_is_open
 from cpdrill.core.schema import ChoiceQuestion, Question
-from cpdrill.db import attempts, drafts, submissions
+from cpdrill.db import attempts, drafts, reviews, submissions
 from cpdrill.db import srs as cards
 from cpdrill.db.attempts import AnswerRow, AttemptRow, Outcome
 from cpdrill.db.database import Connection, Database
@@ -283,6 +283,7 @@ class AttemptService:
             grading.AttemptFacts(
                 outcome=outcome,
                 hints_used=attempts.unlocked_hints(conn, row.id),
+                socratic_reviews=reviews.socratic_count(conn, row.id),
                 failed_submits=sum(s.verdict != Verdict.AC for s in submits),
                 first_submit_ac=bool(submits) and submits[0].verdict == Verdict.AC,
                 elapsed_ms=elapsed,

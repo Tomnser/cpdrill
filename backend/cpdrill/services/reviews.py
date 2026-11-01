@@ -5,6 +5,7 @@ open, **full** once it has ended (accepted, given up or timed out: the point whe
 opens too). A Socratic prompt gets neither the reference solution, the debrief nor the technique,
 and a Socratic response containing a fenced code block is discarded. Reviews are stored per
 attempt; asking again about the same submission returns the stored review without a new call.
+Each stored Socratic review counts as one hint when the attempt is graded (`AttemptService`).
 
 The feature is off (and hidden by the UI) unless a reviewer exists, which `context.py` builds
 only while `ANTHROPIC_API_KEY` is set.
@@ -19,6 +20,7 @@ from cpdrill.core.judge import Verdict
 from cpdrill.core.review import (
     PROMPT_FILE,
     FullIssue,
+    FullReview,
     Reference,
     Reviewer,
     ReviewFailed,
@@ -181,6 +183,7 @@ def _subject(exercise: Exercise, submission: SubmissionRow, mode: ReviewMode) ->
 
 def _view(row: ReviewRow, submission: SubmissionRow) -> ReviewView:
     review = parse_stored(row.mode, row.response)
+    full = review if isinstance(review, FullReview) else None
     last_line = max(1, submission.code.rstrip("\n").count("\n") + 1)
 
     def line(n: int) -> int:
@@ -208,10 +211,10 @@ def _view(row: ReviewRow, submission: SubmissionRow) -> ReviewView:
             )
             for issue in review.issues
         ],
-        complexity=review.complexity,
-        edge_cases=list(review.edge_cases),
-        idioms=list(review.idioms),
-        speed_tips=list(review.speed_tips),
+        complexity=None if full is None else full.complexity,
+        edge_cases=[] if full is None else list(full.edge_cases),
+        idioms=[] if full is None else list(full.idioms),
+        speed_tips=[] if full is None else list(full.speed_tips),
     )
 
 

@@ -45,6 +45,13 @@ def for_attempt(conn: sqlite3.Connection, attempt_id: int) -> list[ReviewRow]:
     return [ReviewRow(**dict(row)) for row in rows]
 
 
+def socratic_count(conn: sqlite3.Connection, attempt_id: int) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM ai_reviews WHERE attempt_id = ? AND mode = 'socratic'", (attempt_id,)
+    ).fetchone()
+    return int(row[0])
+
+
 def find(conn: sqlite3.Connection, submission_id: int, mode: Mode) -> ReviewRow | None:
     row = conn.execute(
         "SELECT * FROM ai_reviews WHERE submission_id = ? AND mode = ? ORDER BY id LIMIT 1",

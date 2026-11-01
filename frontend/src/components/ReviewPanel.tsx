@@ -42,7 +42,7 @@ export function ReviewPanel({ attempt, model, language, getCode, onJump }: Props
         <span className="dim small">
           {ended
             ? `Reviews ${attempt.status === "solved" ? "your accepted code" : "your last judged code"} with fixes, compared with the reference.`
-            : "Socratic: questions about your last Run or Submit; no code, no solution, no technique."}
+            : "Socratic: one or two questions about the main problem in your last Run or Submit; no code, no solution. Counts as a hint for review scheduling."}
           {model && ` Model: ${model}.`}
         </span>
       </div>
@@ -118,8 +118,12 @@ function ReviewCard({ review, language, getCode, onJump }: CardProps) {
           </ol>
         </>
       )}
-      <div className="label">Complexity</div>
-      <p className="review-text">{review.complexity}</p>
+      {review.complexity !== null && (
+        <>
+          <div className="label">Complexity</div>
+          <p className="review-text">{review.complexity}</p>
+        </>
+      )}
       {lists
         .filter(([, items]) => items.length > 0)
         .map(([title, items]) => (

@@ -1,4 +1,4 @@
-import { DiffEditor } from "@monaco-editor/react";
+import { SafeDiffEditor } from "./SafeDiffEditor";
 
 const LINE_HEIGHT = 19;
 
@@ -8,7 +8,7 @@ export function DiffView({ expected, actual }: { expected: string; actual: strin
   const height = Math.min(Math.max(lines, 3), 18) * LINE_HEIGHT + 8;
   return (
     <div className="diff" style={{ height }}>
-      <DiffEditor
+      <SafeDiffEditor
         original={expected}
         modified={actual}
         language="plaintext"

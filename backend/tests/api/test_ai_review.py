@@ -1,7 +1,8 @@
 """AI review over HTTP, with a fake reviewer: no test calls the Anthropic API.
 
-Socratic while the attempt is open (no reference in the prompt, code in the answer rejected),
-full once it has ended; reviews are stored per attempt; the feature is off without a key.
+Socratic while the attempt is open (no reference in the prompt, code in the answer rejected,
+counted as a hint), full once it has ended; reviews are stored per attempt; the feature is off
+without a key.
 """
 
 from __future__ import annotations
@@ -39,10 +40,6 @@ class FakeReviewer:
                 {
                     "summary": "Look at how sum starts.",
                     "issues": [{**ISSUE, "question": self.socratic_question}],
-                    "complexity": "How many boxes can there be?",
-                    "edge_cases": ["What if n is 0?"],
-                    "idioms": [],
-                    "speed_tips": [],
                 }
             )
         else:
@@ -133,7 +130,9 @@ def test_an_open_attempt_gets_a_socratic_review_without_the_reference(
         "explanation": None,
         "fix": None,
     }
-    assert got["edge_cases"] == ["What if n is 0?"]
+    assert got["summary"] == "Look at how sum starts."
+    assert got["complexity"] is None
+    assert got["edge_cases"] == got["idioms"] == got["speed_tips"] == []
 
     [prompt] = reviewer.prompts
     assert prompt.mode == "socratic"
@@ -209,3 +208,49 @@ def test_giving_up_allows_a_full_review_of_the_last_code(
     assert (got["mode"], got["submission_kind"], got["verdict"]) == ("full", "submit", "WA")
     assert got["code"] == WRONG
     assert reviewer.prompts[-1].mode == "full"
+
+
+def grade_after_ac(client: TestClient, attempt: int) -> str:
+    call(client, "POST", f"/api/attempts/{attempt}/submit", code=SOLUTION)
+    ended = call(client, "GET", "/api/exercises/fx-disguised/attempt")
+    assert (ended["id"], ended["status"]) == (attempt, "solved")
+    return str(ended["grade"])
+
+
+def test_without_a_review_a_quick_first_submit_is_easy(client: TestClient) -> None:
+    assert grade_after_ac(client, judged(client, WRONG)) == "easy"
+
+
+def test_a_socratic_review_counts_as_one_hint(client: TestClient) -> None:
+    attempt = judged(client, WRONG)
+    review(client, attempt)
+    review(client, attempt)  # the stored review again: not a second hint
+    assert grade_after_ac(client, attempt) == "good"
+
+
+def test_two_socratic_reviews_count_as_two_hints(client: TestClient) -> None:
+    attempt = judged(client, WRONG)
+    review(client, attempt)
+    call(client, "POST", f"/api/attempts/{attempt}/run", code=WRONG + "\n")
+    review(client, attempt)
+    assert grade_after_ac(client, attempt) == "hard"
+
+
+def test_a_review_and_a_hint_together_are_two_hints(client: TestClient) -> None:
+    gated = FIXTURES / "stl" / "fx-gated" / "solution.cpp"
+    attempt = call(client, "POST", "/api/exercises/fx-gated/attempts", expect=201)["id"]
+    call(client, "POST", f"/api/attempts/{attempt}/answers/0", choice=2)
+    call(client, "POST", f"/api/attempts/{attempt}/answers/1", text="Add them up.")
+    call(client, "POST", f"/api/attempts/{attempt}/unlock")
+    call(client, "POST", f"/api/attempts/{attempt}/hints")
+    call(client, "POST", f"/api/attempts/{attempt}/run", code="int main() {}\n")
+    review(client, attempt)
+    call(client, "POST", f"/api/attempts/{attempt}/submit", code=gated.read_text())
+    assert call(client, "GET", "/api/exercises/fx-gated/attempt")["grade"] == "hard"
+
+
+def test_a_discarded_review_is_not_a_hint(client: TestClient, reviewer: FakeReviewer) -> None:
+    attempt = judged(client, WRONG)
+    reviewer.socratic_question = "```"
+    review(client, attempt, 502)
+    assert grade_after_ac(client, attempt) == "easy"

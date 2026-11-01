@@ -1144,7 +1144,7 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["ReviewIssueView"][];
             /** Complexity */
-            complexity: string;
+            complexity: string | null;
             /** Edge Cases */
             edge_cases: string[];
             /** Idioms */

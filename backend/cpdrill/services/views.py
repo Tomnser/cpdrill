@@ -425,7 +425,9 @@ class ReviewView(BaseModel):
     """The code that was reviewed: the submission's, not the editor's current content."""
     summary: str
     issues: list[ReviewIssueView]
-    complexity: str
+    """Socratic: at most two, the most important first."""
+    complexity: str | None
+    """Full reviews only, like the three lists below (empty in a Socratic review)."""
     edge_cases: list[str]
     idioms: list[str]
     speed_tips: list[str]

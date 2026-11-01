@@ -17,6 +17,7 @@ import pytest
 from cpdrill.core.config import ReviewConfig
 from cpdrill.core.review import (
     FALLBACK_BETA,
+    SOCRATIC_MAX_ISSUES,
     AnthropicReviewer,
     FullReview,
     Prompt,
@@ -29,6 +30,7 @@ from cpdrill.core.review import (
     code_fence_in,
     load_template,
     numbered,
+    parse_stored,
 )
 
 SUBJECT = ReviewSubject(
@@ -54,10 +56,6 @@ SOCRATIC = {
             "question": "Is s ever given a value?",
         }
     ],
-    "complexity": "How many times does the loop run for n = 2·10⁵?",
-    "edge_cases": ["Have you tried n = 1?"],
-    "idioms": [],
-    "speed_tips": ["Does your output flush after every line?"],
 }
 FULL = {
     "summary": "Correct, with one risk.",
@@ -84,6 +82,7 @@ def test_the_shipped_template_builds_a_socratic_prompt_without_the_reference() -
     prompt = build_prompt("socratic", SUBJECT, template())
     assert prompt.mode == "socratic"
     assert "has not solved this exercise yet" in prompt.system
+    assert "only the one or two most important problems" in prompt.system
     assert "complete review is welcome" not in prompt.system
     assert "# Warehouse totals" in prompt.user
     assert "Last judged: Run: wrong answer" in prompt.user
@@ -128,11 +127,14 @@ def test_code_is_numbered_for_regions() -> None:
     assert numbered("\n".join(lines)).split("\n")[-1] == "10 | x10"
 
 
-def test_the_socratic_schema_has_no_place_for_code() -> None:
+def test_the_socratic_schema_has_no_place_for_code_or_the_full_sections() -> None:
     schema = json.dumps(SocraticReview.model_json_schema())
-    assert '"fix"' not in schema
-    assert '"explanation"' not in schema
-    assert '"fix"' in json.dumps(FullReview.model_json_schema())
+    full = json.dumps(FullReview.model_json_schema())
+    for field in ("fix", "explanation", "complexity", "edge_cases", "idioms", "speed_tips"):
+        assert f'"{field}"' not in schema
+        assert f'"{field}"' in full
+    with pytest.raises(ValueError, match="complexity"):
+        SocraticReview.model_validate({**SOCRATIC, "complexity": "O(n)?"})
     with pytest.raises(ValueError, match="fix"):
         SocraticReview.model_validate(
             {**SOCRATIC, "issues": [{**SOCRATIC["issues"][0], "fix": "x"}]}
@@ -144,8 +146,28 @@ def test_a_code_fence_anywhere_in_a_review_is_found() -> None:
     fenced = {**SOCRATIC["issues"][0], "question": "Like this?\n```cpp\nint s = 0;\n```"}
     review = SocraticReview.model_validate({**SOCRATIC, "issues": [fenced]})
     assert code_fence_in(review) == fenced["question"]
-    tilde = SocraticReview.model_validate({**SOCRATIC, "idioms": ["~~~\nauto x\n~~~"]})
+    tilde = SocraticReview.model_validate({**SOCRATIC, "summary": "~~~\nauto x\n~~~"})
     assert code_fence_in(tilde) is not None
+
+
+def test_a_socratic_review_keeps_only_its_most_important_issues() -> None:
+    issues = [{**SOCRATIC["issues"][0], "question": f"Question {i}?"} for i in range(4)]
+    review = SocraticReview.model_validate({**SOCRATIC, "issues": issues})
+    assert SOCRATIC_MAX_ISSUES == 2
+    assert [i.question for i in review.issues] == ["Question 0?", "Question 1?"]
+
+
+def test_a_review_stored_with_sections_since_dropped_still_loads() -> None:
+    older = {
+        **SOCRATIC,
+        "complexity": "O(n)?",
+        "edge_cases": ["n = 1?"],
+        "idioms": [],
+        "speed_tips": [],
+    }
+    review = parse_stored("socratic", json.dumps(older))
+    assert review == SocraticReview.model_validate(SOCRATIC)
+    assert parse_stored("full", json.dumps(FULL)) == FullReview.model_validate(FULL)
 
 
 # --- the API call, through the real SDK and a mock transport ----------------------------------
@@ -207,6 +229,7 @@ def test_a_socratic_review_requests_its_schema_and_is_parsed() -> None:
     assert output_format["type"] == "json_schema"
     assert "question" in json.dumps(output_format["schema"])
     assert '"fix"' not in json.dumps(output_format["schema"])
+    assert '"complexity"' not in json.dumps(output_format["schema"])
 
 
 def test_a_full_review_uses_the_full_schema_and_reports_the_answering_model() -> None:

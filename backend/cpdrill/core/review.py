@@ -1,10 +1,11 @@
 """AI code review: the response schema, prompt building and the API call (PLAN.md §6).
 
-Two modes. **Socratic** reviews an attempt that is still open: every finding is a question about
-the user's own code, the schema has no field for code, and a response containing a fenced code
-block is rejected, so a fix cannot leak structurally as well as by the prompt. The prompt gets
-neither the reference solution nor the technique. **Full** reviews an attempt that has ended:
-findings are explanations with an optional fix, and the prompt includes the reference.
+Two modes. **Socratic** reviews an attempt that is still open: only the one or two most important
+problems with the current code, each as a question; the schema has no field for code or for the
+other sections, and a response containing a fenced code block is rejected, so a fix cannot leak
+structurally as well as by the prompt. The prompt gets neither the reference solution nor the
+technique. **Full** reviews an attempt that has ended: explanations with an optional fix, plus
+complexity, edge cases, idioms and speed tips, and the prompt includes the reference.
 
 The prompt template is `prompts/review.md`, read again for every review so that it can be edited
 while the app runs. The response is constrained to the mode's JSON schema by the API's structured
@@ -13,13 +14,14 @@ outputs and parsed with Pydantic.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
 import anthropic
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from cpdrill.core.config import ReviewConfig
 
@@ -29,6 +31,7 @@ Severity = Literal["high", "medium", "low"]
 PROMPT_FILE = Path(__file__).parent / "prompts" / "review.md"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 TIMEOUT_SECONDS = 180.0
+SOCRATIC_MAX_ISSUES = 2
 
 
 class ReviewFailed(Exception):
@@ -71,12 +74,18 @@ class FullIssue(_Schema):
 
 
 class SocraticReview(_Schema):
-    summary: str = Field(description="Two or three sentences, phrased as nudges, not verdicts")
-    issues: list[SocraticIssue]
-    complexity: str = Field(description="A question about the time and memory of this approach")
-    edge_cases: list[str] = Field(description="Questions about inputs worth trying")
-    idioms: list[str] = Field(description="Questions about the C++ used, without code")
-    speed_tips: list[str] = Field(description="Questions about constant factors and I/O")
+    summary: str = Field(
+        description="One sentence leading into the questions, raising nothing beyond them"
+    )
+    issues: list[SocraticIssue] = Field(
+        description="The one or two most important problems, most important first"
+    )
+
+    @field_validator("issues")
+    @classmethod
+    def _most_important(cls, issues: list[SocraticIssue]) -> list[SocraticIssue]:
+        """The schema cannot bound the list, so extra issues are dropped here."""
+        return issues[:SOCRATIC_MAX_ISSUES]
 
 
 class FullReview(_Schema):
@@ -118,7 +127,11 @@ def _texts(value: object) -> list[str]:
 
 
 def parse_stored(mode: ReviewMode, response: str) -> Review:
-    return SCHEMAS[mode].model_validate_json(response)
+    """A stored review; fields its schema has since dropped (the Socratic review lost its
+    complexity and list sections in M6) are ignored."""
+    schema = SCHEMAS[mode]
+    data = json.loads(response)
+    return schema.model_validate({k: v for k, v in data.items() if k in schema.model_fields})
 
 
 # --- prompt -------------------------------------------------------------------------------------

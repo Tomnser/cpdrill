@@ -1,4 +1,4 @@
-import { DiffEditor } from "@monaco-editor/react";
+import { SafeDiffEditor } from "../components/SafeDiffEditor";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, type LibraryEntryView } from "../api/client";
@@ -122,7 +122,7 @@ function LibraryEntry({ entry }: { entry: LibraryEntryView }) {
             v{previous.version} (left) vs v{shown.version} (right)
           </div>
           <div className="diff library-diff">
-            <DiffEditor
+            <SafeDiffEditor
               original={previous.code}
               modified={shown.code}
               language="cpp"

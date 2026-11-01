@@ -1,4 +1,4 @@
-import { DiffEditor } from "@monaco-editor/react";
+import { SafeDiffEditor } from "./SafeDiffEditor";
 import type { AttemptView } from "../api/client";
 import { useDebrief } from "../api/queries";
 import { Markdown } from "./Markdown";
@@ -40,7 +40,7 @@ export function DebriefPanel({ attempt, onGiveUp, busy }: Props) {
       <Markdown source={data.debrief} />
       <div className="label">Reference solution (left) vs your code (right)</div>
       <div className="diff debrief-diff">
-        <DiffEditor
+        <SafeDiffEditor
           original={data.solution}
           modified={data.code}
           language="cpp"

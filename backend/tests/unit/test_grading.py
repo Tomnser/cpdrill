@@ -13,6 +13,7 @@ def facts(**fields: Any) -> AttemptFacts:
     base: dict[str, Any] = {
         "outcome": "ac",
         "hints_used": 0,
+        "socratic_reviews": 0,
         "failed_submits": 0,
         "first_submit_ac": True,
         "elapsed_ms": 5 * MINUTE,
@@ -32,6 +33,10 @@ def facts(**fields: Any) -> AttemptFacts:
         ({"hints_used": 2}, Grade.HARD),
         ({"failed_submits": 2, "first_submit_ac": False}, Grade.HARD),
         ({"hints_used": 1, "failed_submits": 1, "first_submit_ac": False}, Grade.GOOD),
+        # A Socratic AI review counts as one hint.
+        ({"socratic_reviews": 1}, Grade.GOOD),
+        ({"socratic_reviews": 2}, Grade.HARD),
+        ({"hints_used": 1, "socratic_reviews": 1}, Grade.HARD),
         ({"outcome": "gave_up"}, Grade.AGAIN),
         ({"outcome": "timeout", "hints_used": 0}, Grade.AGAIN),
         ({"outcome": "gave_up", "hints_used": 3}, Grade.AGAIN),  # worst rule wins

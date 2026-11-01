@@ -20,6 +20,8 @@ class Grade(StrEnum):
 class AttemptFacts:
     outcome: Outcome
     hints_used: int
+    socratic_reviews: int
+    """AI reviews asked for before the end; each counts as one hint."""
     failed_submits: int
     """Submits with a non-AC verdict, CE included. Runs never count."""
     first_submit_ac: bool
@@ -31,9 +33,10 @@ class AttemptFacts:
 def grade(facts: AttemptFacts) -> Grade:
     if facts.outcome != "ac":
         return Grade.AGAIN
-    if facts.hints_used >= 2 or facts.failed_submits >= 2:
+    hints = facts.hints_used + facts.socratic_reviews
+    if hints >= 2 or facts.failed_submits >= 2:
         return Grade.HARD
     in_time = facts.elapsed_ms is not None and facts.elapsed_ms <= facts.target_minutes * 60_000
-    if facts.first_submit_ac and facts.hints_used == 0 and in_time:
+    if facts.first_submit_ac and hints == 0 and in_time:
         return Grade.EASY
     return Grade.GOOD
