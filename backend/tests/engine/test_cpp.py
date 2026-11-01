@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from cpdrill.core.config import Config
+from cpdrill.core.languages import cpp as cpp_module
 from cpdrill.core.languages.base import BuildProfile, BuildRequest, SourceFile
 from cpdrill.core.languages.cpp import CppLanguage
 from cpdrill.core.languages.python import PythonLanguage
@@ -131,3 +132,61 @@ def test_python_plugin_is_an_explicit_stub() -> None:
     assert not python.status().available
     with pytest.raises(NotImplementedError):
         python.build(BuildRequest((), "main.py", BuildProfile.RELEASE))
+
+
+LOUD_GLOBAL = """
+#include <bits/stdc++.h>
+struct Loud {{ Loud() {{ std::ofstream("{marker}") << "init"; std::cout << "init "; }} }} loud;
+int main() {{ std::cout << "main\\n"; }}
+"""
+
+
+@pytest.mark.parametrize("profile", [BuildProfile.RELEASE, BuildProfile.DEBUG])
+def test_warm_up_exits_before_any_user_code(
+    cpp: CppLanguage, tmp_path: Path, profile: BuildProfile
+) -> None:
+    if not cpp.status().profiles[profile].available:
+        pytest.skip(f"no {profile.value} compiler")
+    marker = tmp_path / f"init-{profile.value}"
+    code = LOUD_GLOBAL.format(marker=str(marker))
+    result = cpp.build(BuildRequest((SourceFile("main.cpp", code.encode()),), "main.cpp", profile))
+    assert result.ok, result.log
+    assert not marker.exists()  # building warmed the program up without running the initialiser
+
+    warm = run_process(
+        result.command,
+        b"",
+        kill_after_ms=20_000,
+        cwd=tmp_path,
+        extra_env={**result.run_env, cpp_module.WARMUP_ENV: "1"},
+    )
+    assert (warm.exit_code, warm.stdout, marker.exists()) == (0, b"", False)
+    run = run_process(
+        result.command, b"", kill_after_ms=20_000, cwd=tmp_path, extra_env=result.run_env
+    )
+    assert (run.stdout, marker.exists()) == (b"init main\n", True)
+
+
+def test_only_fresh_builds_are_warmed_up(
+    cpp: CppLanguage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warmed: list[Path] = []
+    original = cpp_module.warm_up
+
+    def spy(program: Path, run_env: dict[str, str]) -> None:
+        warmed.append(program)
+        original(program, run_env)
+
+    monkeypatch.setattr(cpp_module, "warm_up", spy)
+    code = f"int main() {{ return 0; }} // {tmp_path.name}\n"
+    request = BuildRequest(
+        (SourceFile("main.cpp", code.encode()),), "main.cpp", BuildProfile.RELEASE
+    )
+    first, second = cpp.build(request), cpp.build(request)
+    assert (first.cached, second.cached) == (False, True)
+    assert warmed == [Path(first.command[0])]
+    failed = BuildRequest(
+        (SourceFile("main.cpp", b"int main( {}"),), "main.cpp", BuildProfile.RELEASE
+    )
+    assert not cpp.build(failed).ok
+    assert len(warmed) == 1

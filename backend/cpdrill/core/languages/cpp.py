@@ -3,6 +3,13 @@
 Release builds use the newest Homebrew `g++-NN` (plain `g++` on macOS is Apple clang).
 Debug builds use GCC's sanitizers when a self-test proves they work, else clang++ with the
 `bits/stdc++.h` shim. Without any GCC, clang++ and the shim are used for everything.
+
+macOS checks every new executable on its first launch, which takes from a few hundred ms to
+several seconds and would be charged to the first test (a TLE at 0 ms of CPU). So each program
+links a small extra file whose constructor exits before `main` when `CPDRILL_WARMUP` is set, and
+every fresh build is launched once that way: the check happens during the build, and no user
+code runs. Mach-O has no constructor priorities, so the file is linked first: initialisers run in
+link order, before the user's globals.
 """
 
 from __future__ import annotations
@@ -39,6 +46,20 @@ META = "build.json"
 SANITIZER_PROBE = b"""#include <vector>
 int main() { std::vector<int> v(3); int* p = v.data(); return p[5]; }
 """
+
+WARMUP_FILE = "cpdrill_warmup.cpp"
+WARMUP_ENV = "CPDRILL_WARMUP"
+WARMUP_KILL_AFTER_MS = 30_000
+WARMUP_SOURCE = f"""// Linked first into every program cpdrill builds: see core/languages/cpp.py.
+#include <cstdlib>
+#include <unistd.h>
+
+namespace {{
+[[gnu::constructor]] void cpdrill_warmup() {{
+    if (std::getenv("{WARMUP_ENV}") != nullptr) _exit(0);
+}}
+}}  // namespace
+""".encode()
 
 DEBUG_RUN_ENV = {
     "ASAN_OPTIONS": "detect_leaks=0:abort_on_error=0",
@@ -130,8 +151,11 @@ class CppLanguage:
         flags = self.flags(compiler, request.profile)
         entry = self._cache_dir / _cache_key(compiler, flags, request)
         ok, log, cached = _read_cached(entry)
+        run_env = dict(DEBUG_RUN_ENV) if request.profile is BuildProfile.DEBUG else {}
         if ok is None:
             ok, log = self._compile(compiler, flags, request, entry)
+            if ok:
+                warm_up(entry / PROGRAM, run_env)
             self._prune()
         else:
             os.utime(entry)
@@ -143,7 +167,7 @@ class CppLanguage:
             log=log,
             diagnostics=tuple(parse_diagnostics(log)),
             cached=cached,
-            run_env=dict(DEBUG_RUN_ENV) if request.profile is BuildProfile.DEBUG else {},
+            run_env=run_env,
         )
 
     def _compile(
@@ -155,7 +179,8 @@ class CppLanguage:
             out.mkdir()
             for source in request.sources:
                 (src / source.name).write_bytes(source.content)
-            argv = [compiler.path, *flags, "-o", str(out / PROGRAM), request.entry]
+            (src / WARMUP_FILE).write_bytes(WARMUP_SOURCE)
+            argv = [compiler.path, *flags, "-o", str(out / PROGRAM), WARMUP_FILE, request.entry]
             try:
                 proc = subprocess.run(
                     argv, cwd=src, capture_output=True, timeout=COMPILE_TIMEOUT_S, check=False
@@ -185,6 +210,21 @@ class CppLanguage:
             total -= size
 
 
+def warm_up(program: Path, run_env: dict[str, str]) -> None:
+    """Launch a new program once, exiting before `main`, so macOS checks it now (see above).
+
+    The result is ignored: at worst the first test pays for the check, as it did before.
+    """
+    with tempfile.TemporaryDirectory(prefix="cpdrill-warmup-") as cwd:
+        run_process(
+            [str(program)],
+            b"",
+            kill_after_ms=WARMUP_KILL_AFTER_MS,
+            cwd=Path(cwd),
+            extra_env={**run_env, WARMUP_ENV: "1"},
+        )
+
+
 def _profile_status(compiler: Compiler | None) -> ProfileStatus:
     if compiler is None:
         return ProfileStatus(available=False, compiler=None, note="no working compiler")
@@ -196,6 +236,7 @@ def _cache_key(compiler: Compiler, flags: tuple[str, ...], request: BuildRequest
     digest = hashlib.sha256()
     for part in (compiler.path, compiler.version, *flags, request.entry):
         digest.update(part.encode() + b"\0")
+    digest.update(WARMUP_SOURCE + b"\0")  # binaries built before the warm-up file are rebuilt
     for source in sorted(request.sources, key=lambda s: s.name):
         digest.update(source.name.encode() + b"\0" + source.content + b"\0")
     return digest.hexdigest()[:32]
