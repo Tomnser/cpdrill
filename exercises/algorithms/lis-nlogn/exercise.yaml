@@ -1,0 +1,44 @@
+title: Summit photo series
+difficulty: 4
+tags: [lis, dp, binary-search]
+technique: Longest increasing subsequence in O(n log n)
+reveal_technique: false
+target_minutes: 25
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Which approach handles n = 2·10^5 photos?"
+      choices:
+        - "Take each photo that is higher than the last one taken"
+        - "best[i] = longest series ending at photo i, computed from every earlier photo: O(n^2)"
+        - "For every length, remember the lowest altitude that can end a rising series of that length, and update one entry per photo with a lower_bound"
+        - "Sort the photos by altitude"
+      answer: 2
+      explain: "The list of smallest end altitudes is strictly increasing, so each photo replaces exactly one entry, found in O(log n): O(n log n) overall. The O(n^2) table is correct but too slow; the greedy choice can lock you into a high early photo."
+    - prompt: "Altitudes must rise strictly. A new photo has the same altitude as an entry in the list. Which search finds the entry to replace?"
+      choices:
+        - "lower_bound (first entry >= altitude)"
+        - "upper_bound (first entry > altitude)"
+        - "Either one"
+      answer: 0
+      explain: "Replacing the equal entry keeps one photo per altitude in any series. upper_bound would append after an equal value and count a non-decreasing series."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Is the highest photo always worth taking early? What should you remember about the series you could build so far?"
+  - "For each possible series length, only the lowest altitude it can end at matters. How does that list look, and how does one new photo change it?"
+  - "Keep that list sorted: for each photo, find the first entry that is at least its altitude (lower_bound) and overwrite it, or append the photo if there is none. The answer is the final size of the list."
+library:
+  name: LIS (n log n)
+  section: techniques
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [plateaus], count: 1 }
+    - { args: [decoy], count: 1 }
+    - { args: [rising], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

@@ -90,7 +90,7 @@ The review prompt is `backend/cpdrill/core/prompts/review.md`.
   `tests/manifest.json`, which pins their hashes. If a regenerated difference is intended, run
   `./cpdrill validate --accept`.
 - Disguised exercises (`reveal_technique: false`) must not name the technique or a tag in the
-  title; validation checks it.
+  title, statement, hints or gate questions; validation checks them (whole words only).
 - Function exercises: the harness `#include`s `user.cpp`, so `starter.cpp` and the user's code
   contain only the function. Review attempts start from `function.signature`, not the starter.
 - Test-only exercises live in `backend/tests/fixtures/exercises/` and are not shown in the app.

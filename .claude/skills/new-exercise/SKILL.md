@@ -23,7 +23,8 @@ one wrong solution per trap, then design the tests that catch them. Consider eac
 include every one that applies:
 
 - **int overflow** (`int` instead of `long long` anywhere an intermediate can exceed 2^31−1) →
-  `WA`, caught by values at the bound.
+  `WA`, caught by values at the bound. The wrapped value must change the answer: a total that
+  wraps negative under a `<= budget` check still passes, so make the bound bind.
 - **off-by-one** (`<` vs `<=`, 0- vs 1-based, `pre[l]` vs `pre[l-1]`, missing last element) →
   `WA` (or `WA|RE`), caught by queries touching the first/last element and `l = r`.
 - **missing optimisation** (loop per query, O(n²), re-sorting, linear search) → `TLE`, caught
@@ -38,7 +39,10 @@ include every one that applies:
 - **input handling** (fixed count instead of EOF, stops at a blank line) → `WA`.
 
 Never weaken or delete a wrong solution to make validation pass: when one is accepted, the tests
-are too weak, so add the test that catches it.
+are too weak, so add the test that catches it. The one exception is a "bug" that turns out to be
+correct (prove it, or stress it against `brute.cpp` with many seeds): then it is a valid
+variant, so replace it with a real bug and mention the variant in the debrief. Example: in a
+longest-window problem, shrinking the window once per step (`if` instead of `while`) is correct.
 
 ## Steps for each exercise
 
@@ -86,7 +90,8 @@ consistent with existing exercises (`grep -h '^tags' exercises/*/*/exercise.yaml
 ## Disguised exercises
 
 `reveal_technique: false`: the title, statement, hints and gate must not name the technique or
-any tag (validate checks only the title). Ask which approach applies in the gate instead, with
+any tag (validate checks all four, matching whole words and tags with hyphens as spaces; it
+cannot catch synonyms such as "union-find" for a `dsu` tag, so reread them). Ask which approach applies in the gate instead, with
 plausible alternatives as choices described by what they do. The last hint describes the
 method's steps without its name, so it overrides the "last hint names the method" rule; the
 debrief may name everything.

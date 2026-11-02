@@ -1,0 +1,39 @@
+title: Road trip on a budget
+difficulty: 3
+tags: [two-pointers, sliding-window]
+technique: Two pointers (sliding window)
+reveal_technique: false
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Which approach handles n = 2·10^5 segments?"
+      choices:
+        - "For every start, keep driving until the budget runs out: O(n^2)"
+        - "Keep a stretch whose two ends only ever move forward: extend the end, and move the start forward while the stretch is over budget"
+        - "Sort the segments by cost and take the cheapest ones"
+      answer: 1
+      explain: "Each end moves at most n times, so the whole scan is O(n). Sorting breaks contiguity: the trip must be one stretch of road."
+    - prompt: "Why may the start of the stretch never move backwards?"
+      choices:
+        - "Costs are positive: if [l, r] is over budget, so is every [l', r'] with l' <= l and r' >= r"
+        - "Because the input is sorted"
+        - "It may: the start sometimes has to move back"
+      answer: 0
+      explain: "With positive costs a longer stretch never costs less. So for a larger end r the best start is never to the left of the best start for r - 1. With negative costs this fails."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Fix where the trip ends. Which starts are possible, and how does the best start change when the end moves one segment further?"
+  - "Costs are positive. If a stretch is over budget, can a stretch that contains it be within budget?"
+  - "Walk the end r from left to right, adding its cost; while the total exceeds the budget, subtract the cost at the start and move the start right. Record the length when it beats the best so far (strictly, to keep the leftmost); totals need long long."
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [long-window], count: 1 }
+    - { args: [ties], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

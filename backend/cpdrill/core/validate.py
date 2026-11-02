@@ -14,6 +14,7 @@ from cpdrill.core.judge import Verdict, build_program, judge
 from cpdrill.core.languages.base import BuildProfile, Language
 from cpdrill.core.loader import discover
 from cpdrill.core.scaffold import PLACEHOLDER_MARKER
+from cpdrill.core.schema import ChoiceQuestion, mentions
 from cpdrill.core.stress import StressError, run_stress
 from cpdrill.core.testgen import (
     MANIFEST,
@@ -196,7 +197,28 @@ def _content_issues(exercise: Exercise) -> list[Issue]:
             issues.append(
                 Issue("error", f"hint {number} contains a code block; hints show no code")
             )
+    if not exercise.spec.reveal_technique:
+        issues += _disguise_leaks(exercise)
     return issues
+
+
+def _disguise_leaks(exercise: Exercise) -> list[Issue]:
+    """Statement, hints and gate are shown while a disguised technique is still hidden."""
+    spec = exercise.spec
+    shown = {STATEMENT: exercise.read_text(STATEMENT)}
+    for number, hint in enumerate(spec.hints, start=1):
+        shown[f"hint {number}"] = hint
+    for number, question in enumerate(spec.reasoning.questions, start=1):
+        parts = [question.prompt]
+        if isinstance(question, ChoiceQuestion):
+            parts += [*question.choices, question.explain]
+        shown[f"question {number}"] = "\n".join(parts)
+    return [
+        Issue("error", f"disguised exercise: {where} names {word!r}")
+        for where, text in shown.items()
+        for word in spec.disguised_words()
+        if mentions(text, word)
+    ]
 
 
 def _manifest_issues(exercise: Exercise, reference: Language, *, accept: bool) -> list[Issue]:

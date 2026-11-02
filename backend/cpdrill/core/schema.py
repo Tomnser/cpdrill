@@ -163,16 +163,23 @@ class ExerciseSpec(_Model):
     def _parse_checker(cls, value: Any) -> Any:
         return CheckerSpec.parse(value) if isinstance(value, str) else value
 
+    def disguised_words(self) -> list[str]:
+        """What a disguised exercise must not say before it is revealed: the technique and the
+        tags, also with their hyphens read as spaces (`binary-search` → `binary search`)."""
+        spaced = [t.replace("-", " ") for t in self.tags if "-" in t]
+        unique = {w.lower(): w for w in reversed([self.technique, *self.tags, *spaced])}
+        return list(reversed(unique.values()))
+
     @model_validator(mode="after")
     def _consistency(self) -> Self:
         if (self.kind is Kind.FUNCTION) != (self.function is not None):
             raise ValueError("a 'function' block is required for kind: function and only then")
         if not self.reveal_technique:
-            leaked = [w for w in (self.technique, *self.tags) if _mentions(self.title, w)]
+            leaked = [w for w in self.disguised_words() if mentions(self.title, w)]
             if leaked:
                 raise ValueError(f"disguised exercise title gives away {leaked!r}")
         return self
 
 
-def _mentions(text: str, word: str) -> bool:
+def mentions(text: str, word: str) -> bool:
     return re.search(rf"\b{re.escape(word)}\b", text, flags=re.IGNORECASE) is not None

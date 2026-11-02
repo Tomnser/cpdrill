@@ -13,6 +13,7 @@ from cpdrill.core.config import ROOT_ENV_VAR
 from cpdrill.core.exercise import Exercise
 from cpdrill.core.judge import Verdict
 from cpdrill.core.languages.cpp import CppLanguage
+from cpdrill.core.loader import load_exercise
 from cpdrill.core.stress import run_stress
 from cpdrill.core.testgen import build_tests
 from cpdrill.core.validate import check_exercise
@@ -141,4 +142,20 @@ def test_validate_requires_wrong_solutions_to_be_rejected(
     assert [m.partition(" (")[0] for m in infos] == [
         "wrong/off-by-one.cpp: WA on hidden/edge-01",
         "wrong/skips-last.cpp: WA on hidden/edge-01",
+    ]
+
+
+def test_validate_reports_disguise_leaks(copied_exercise: Load, cpp: CppLanguage) -> None:
+    exercise = copied_exercise("algorithms/fx-disguised")
+    build_tests(exercise, cpp)
+    messages = [i.message for i in check_exercise(exercise, cpp) if "disguised" in i.message]
+    assert messages == []
+
+    spec = exercise.path("exercise.yaml")
+    spec.write_text(spec.read_text() + 'hints: ["Precompute the prefix sums once."]\n')
+    exercise.path("statement.md").write_text("Use prefix-sums.\n")
+    messages = [i.message for i in check_exercise(load_exercise(exercise.root), cpp)]
+    assert "disguised exercise: statement.md names 'prefix-sums'" in messages
+    assert [m for m in messages if m.startswith("disguised exercise: hint")] == [
+        "disguised exercise: hint 1 names 'Prefix sums'"
     ]

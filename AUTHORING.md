@@ -141,7 +141,7 @@ it. Pick from the list below whatever applies; most exercises need three or four
 
 | Bug | Expected verdict | The test that catches it |
 |---|---|---|
-| `int` where `long long` is needed | `WA` | values at the bound so the intermediate result exceeds $2^{31}-1$ |
+| `int` where `long long` is needed | `WA` | values at the bound so the intermediate result exceeds $2^{31}-1$ **and the wrapped value changes the answer** (a total that wraps negative under a `<= budget` check still passes) |
 | off-by-one in a bound (`<` vs `<=`, `pre[l]` vs `pre[l-1]`, 0- vs 1-based) | `WA` (or `WA\|RE`) | a query touching the first/last element, `l = r` |
 | missing optimisation (loop per query, $O(n^2)$, re-sorting) | `TLE` | max-size test, where the slow version needs ≥ 10× the limit |
 | wrong tie-break / unstable order / wrong comparator key | `WA` | many equal keys |
@@ -156,7 +156,8 @@ because a contestant's slightly different version of it will pass.
 
 A `TLE` wrong solution must be slow by a wide margin (target ≥ 10× the limit, at least 3×), or it
 will pass on a fast day. If a wrong solution passes, add the hidden test that catches it — do not
-delete the wrong solution.
+delete the wrong solution, unless it turns out to be correct (prove it or stress it against
+`brute.cpp`): then it is a valid variant for the debrief, and you need a different real bug.
 
 ## Function exercises
 
@@ -183,8 +184,9 @@ the right type, no comments that give anything away). Review attempts start from
 ## Disguised exercises
 
 `reveal_technique: false` hides technique and tags until the exercise is solved or given up.
-The title must contain neither the technique nor any tag (`validate` checks it), and the
-statement, hints and gate must not name it. A gate question asking which technique applies is
+The title, statement, hints and gate questions (prompts, choices and explanations) must name
+neither the technique nor any tag; `validate` checks all of them for whole words, reading a
+tag's hyphens as spaces. It cannot catch synonyms, so reread them. A gate question asking which technique applies is
 the point of a disguised exercise. Hints describe the steps ("sort the cables by cost and take
 each one that joins two separate networks") instead of naming the method, because a hint is
 shown while the technique is still hidden. Leave out of `tags` anything the last hint has to
