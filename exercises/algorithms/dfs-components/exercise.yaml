@@ -1,0 +1,39 @@
+title: Archipelago ferries
+difficulty: 2
+tags: [dfs, graphs, connected-components]
+technique: Iterative DFS for connected components
+target_minutes: 15
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "How do you find every group, including islands that no ferry touches?"
+      choices:
+        - "Start a search from every island that is not visited yet"
+        - "Start a search from both ends of every ferry route"
+        - "One search from island 1 is enough"
+      answer: 0
+      explain: "Each search started from an unvisited island discovers exactly one new group. An island without routes is a group of size 1 and only shows up if you loop over all islands."
+    - prompt: "A path of 2·10^5 islands is explored recursively. What limits a recursive DFS here?"
+      choices:
+        - "The call stack: each level is a stack frame, 2·10^5 deep"
+        - "The number of edges"
+        - "Nothing: recursion depth is free"
+      answer: 0
+      explain: "Default stacks (8 MB on macOS, sometimes 1 MB on Windows judges) can overflow at this depth. cpdrill links a 256 MB stack like most judges, but an explicit stack never depends on it."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "A group is everything reachable from one island. How do you make sure every island is counted in exactly one group?"
+  - "Build adjacency lists for both directions of every route, then search from each island that is not visited yet, counting the islands you visit."
+  - "Use an explicit stack: push the start, mark it, and while the stack is not empty pop an island and push its unvisited neighbours (marking them when pushed)."
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [path], count: 1 }
+    - { args: [sparse], count: 1 }
+    - { args: [cycles], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

@@ -1,0 +1,42 @@
+title: Warehouse robot
+difficulty: 2
+tags: [bfs, grids, shortest-path]
+technique: Breadth-first search on a grid
+target_minutes: 15
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Every move costs the same. Why does BFS find the fewest moves?"
+      choices:
+        - "It visits cells in order of distance: all cells at distance d leave the queue before any at d + 1"
+        - "It always moves towards the target first"
+        - "It tries every path and keeps the shortest"
+      answer: 0
+      explain: "The FIFO queue processes cells layer by layer, so the first time a cell is reached is along a shortest path. A DFS reaches cells along arbitrary paths."
+    - prompt: "When should a cell be marked as visited?"
+      choices:
+        - "When it is pushed into the queue"
+        - "When it is popped from the queue"
+        - "Only when it is the target"
+      answer: 0
+      explain: "Marking on push guarantees every cell enters the queue once. Marking on pop is still correct, but the same cell can sit in the queue several times."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "All moves cost 1. Which search explores cells in increasing number of moves?"
+  - "Store a distance per cell, initialised to 'unknown', and set it when the cell is first reached. What do you print if the target is never reached?"
+  - "BFS from S with a queue and four direction offsets, skipping walls and cells outside the grid; the answer is dist[T], or -1 if it stays unknown."
+library:
+  name: BFS on a grid
+  section: graphs
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [snake], count: 1 }
+    - { args: [open], count: 1 }
+    - { args: [blocked], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

@@ -1,0 +1,46 @@
+title: Ambulance response times
+difficulty: 3
+tags: [dijkstra, graphs, shortest-path]
+technique: Dijkstra's algorithm with a binary heap
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Why can't plain BFS compute these response times?"
+      choices:
+        - "Roads have different lengths: fewest roads is not shortest time"
+        - "BFS cannot handle 2·10^5 junctions"
+        - "BFS only works on trees"
+      answer: 0
+      explain: "BFS counts edges. With weights, a route of many short roads can beat one long road, so the vertex with the smallest tentative distance must be settled next: that is Dijkstra."
+    - prompt: "A popped heap entry (d, u) has d > dist[u]. What should happen?"
+      choices:
+        - "Skip it: u was already settled with a smaller distance"
+        - "Relax u's edges again with d"
+        - "Push it back with dist[u]"
+      answer: 0
+      explain: "The heap may hold several entries for u; only the one equal to dist[u] is current. Processing stale entries again can scan a high-degree vertex once per entry: quadratic on adversarial graphs."
+    - prompt: "Up to which value can a response time grow?"
+      choices: ["About 2·10^9", "About 2·10^14", "About 10^18"]
+      answer: 1
+      explain: "A path can use n - 1 ≈ 2·10^5 roads of 10^9 seconds each. That needs long long."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Roads have different lengths. Which junction's time can you be sure about next?"
+  - "Keep tentative times and repeatedly settle the junction with the smallest one. Which container gives the smallest quickly, and what do you do with outdated entries?"
+  - "Dijkstra with a min-heap of (time, junction): pop, skip the entry if its time is larger than the stored one, otherwise relax every road out of it. Times are long long; unreached junctions print -1."
+library:
+  name: Dijkstra
+  section: graphs
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [line], count: 1 }
+    - { args: [stale], count: 1 }
+    - { args: [detour], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300
