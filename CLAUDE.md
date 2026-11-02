@@ -76,7 +76,7 @@ The review prompt is `backend/cpdrill/core/prompts/review.md`.
 # tests/hidden/edge-*.in, gen.py (+ tests.generate), brute.cpp, and for function exercises
 # harness.cpp + starter.cpp
 ./cpdrill build-tests <track>/<id>           # generated hidden tests + tests/manifest.json
-./cpdrill validate <track>/<id>              # must pass; fails while CPDRILL-PLACEHOLDER remains
+./cpdrill validate -v <track>/<id>           # must pass; -v shows which test rejects each wrong/
 ```
 
 - [AUTHORING.md](AUTHORING.md) is the authoring guide and quality bar; the

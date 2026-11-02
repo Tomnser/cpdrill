@@ -1,0 +1,40 @@
+title: Course schedule
+difficulty: 3
+tags: [topological-sort, graphs, priority-queue]
+technique: Topological sort (Kahn's algorithm) with cycle detection
+target_minutes: 20
+limits: { time_ms: 1000 }
+checker: exact
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Kahn's algorithm processed fewer than n courses and the queue is empty. What does that mean?"
+      choices:
+        - "The prerequisites contain a cycle"
+        - "Some course has no prerequisites"
+        - "The graph is disconnected"
+      answer: 0
+      explain: "Courses on a cycle never reach in-degree 0, so they are never taken. Disconnected parts are fine: their sources start with in-degree 0."
+    - prompt: "Several courses are available. Which container makes the order the lexicographically smallest?"
+      choices: ["queue<int>", "stack<int>", "priority_queue<int, vector<int>, greater<>>", "Any of them"]
+      answer: 2
+      explain: "Taking the smallest available course at every step is optimal for the lexicographic order, and a min-heap gives it in O(log n). A plain queue produces a valid order, but usually not the smallest one."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Which courses can you take first? What changes for the others once you take one?"
+  - "Count, for every course, how many prerequisites are still missing. Among the courses with zero missing, which should you take to get the smallest order?"
+  - "Kahn's algorithm with a min-heap: push all in-degree-0 courses, repeatedly take the smallest and decrement its successors, pushing those that reach 0. If fewer than n courses come out, print IMPOSSIBLE."
+library:
+  name: Topological sort (Kahn)
+  section: graphs
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [cycle], count: 1 }
+    - { args: [chain], count: 1 }
+    - { args: [wide], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

@@ -33,7 +33,8 @@ from cpdrill.core.tests_io import (
     load_cases,
 )
 
-Level = Literal["error", "warning"]
+Level = Literal["error", "warning", "info"]
+"""`info` never fails an exercise; `cpdrill validate --verbose` prints it."""
 TEXT_SUFFIXES = {".yaml", ".md", ".cpp", ".py", ".h"}
 SLOW_FRACTION = 0.5
 """Warn when the reference solution needs more than this share of the time limit."""
@@ -166,15 +167,18 @@ def _wrong_solution_issues(
             issues.append(Issue("error", f"{name} does not compile:\n{report.build.log}"))
         elif verdict is Verdict.AC:
             issues.append(Issue("error", f"{name} passes every hidden test: none catches this bug"))
-        elif verdict not in expected:
+        else:
             failed = report.outcomes[-1]
-            issues.append(
-                Issue(
-                    "error",
-                    f"{name} gets {verdict} on {failed.case.group}/{failed.case.name}, "
-                    f"expected {match.group(1)}: {failed.message}",
+            where = f"{verdict} on {failed.case.group}/{failed.case.name}"
+            if verdict in expected:
+                issues.append(Issue("info", f"{name}: {where} ({failed.run.cpu_ms} ms)"))
+            else:
+                issues.append(
+                    Issue(
+                        "error",
+                        f"{name} gets {where}, expected {match.group(1)}: {failed.message}",
+                    )
                 )
-            )
     return issues
 
 

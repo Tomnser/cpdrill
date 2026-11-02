@@ -14,8 +14,9 @@ of the same track and kind (`exercises/<track>/*/`) and match its style.
 
 Every exercise ships a `wrong/` folder with **at least two** known-wrong solutions, one bug each,
 and the **hidden** tests must reject every one of them with the verdict it declares (samples do
-not count). `validate` enforces this. Each file starts with `// expect: WA` (or `TLE`, `RE`, or alternatives like `WA|RE`) and a
-comment naming the bug, and has the same form as `solution.cpp`.
+not count). `validate` enforces this. Each file starts with `// expect: WA` (or `TLE`, `RE`, or
+alternatives like `WA|RE`) and a comment naming the bug, and has the same form as
+`solution.cpp`.
 
 Decide the wrong solutions **before** writing the tests: list the traps of the exercise, write
 one wrong solution per trap, then design the tests that catch them. Consider each of these and
@@ -66,8 +67,12 @@ are too weak, so add the test that catches it.
    `explain`s, `debrief.md` (`## Key idea`, `## Pitfalls` matching `wrong/`, `## Related`),
    `library` when the code is a reusable template, `stress: {gen_args: [small]}`.
 8. **Build and validate**: `./cpdrill build-tests <track>/<id>` then
-   `./cpdrill validate <track>/<id>`. Fix every error; treat warnings (slow reference, compiler
-   warnings) as errors too. Read the reference's CPU time on the max tests.
+   `./cpdrill validate -v <track>/<id>`. Fix every error; treat warnings (slow reference,
+   compiler warnings) as errors too. Read the reference's CPU time on the max tests.
+   `-v` prints which hidden test rejects each wrong solution: it must be the test you designed
+   for that bug. A bug caught only by an unrelated test (the TLE solution dying on a random max
+   test instead of the adversarial one) means the intended test does not work — fix it, the
+   way it would fail for a contestant's slightly different version of the bug.
 9. Check the statement's sample outputs and constraints once more against the solution and
    `gen.py`: the hidden tests must actually reach the stated bounds.
 
@@ -81,4 +86,7 @@ consistent with existing exercises (`grep -h '^tags' exercises/*/*/exercise.yaml
 ## Disguised exercises
 
 `reveal_technique: false`: the title, statement, hints and gate must not name the technique or
-any tag (validate checks the title). Ask which technique applies in the gate instead.
+any tag (validate checks only the title). Ask which approach applies in the gate instead, with
+plausible alternatives as choices described by what they do. The last hint describes the
+method's steps without its name, so it overrides the "last hint names the method" rule; the
+debrief may name everything.

@@ -87,8 +87,15 @@ def validate(
             "--accept", help="record regenerated hidden tests that differ from the manifest"
         ),
     ] = False,
+    verbose: Annotated[
+        bool,
+        typer.Option(
+            "--verbose", "-v", help="also show which hidden test rejects each wrong/ solution"
+        ),
+    ] = False,
 ) -> None:
-    """Check schema, files, reproducible hidden tests, reference AC, brute agreement, starter."""
+    """Check schema, files, reproducible hidden tests, reference AC, brute agreement, starter,
+    and that the hidden tests reject every known-wrong solution."""
     config = load_config()
     reference = _reference(config)
     root = _resolve(config, target) if target else config.exercises_dir
@@ -99,7 +106,9 @@ def validate(
         mark = typer.style("ok  ", fg="green") if report.ok else typer.style("FAIL", fg="red")
         typer.echo(f"{mark} {label}")
         for issue in report.issues:
-            color = "red" if issue.level == "error" else "yellow"
+            if issue.level == "info" and not verbose:
+                continue
+            color = {"error": "red", "warning": "yellow", "info": "cyan"}[issue.level]
             typer.echo(typer.style(f"     {issue.level}: ", fg=color) + issue.message)
         failed += not report.ok
     typer.echo(f"{len(reports) - failed}/{len(reports)} exercises valid")

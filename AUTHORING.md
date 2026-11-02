@@ -150,6 +150,10 @@ it. Pick from the list below whatever applies; most exercises need three or four
 | wrong STL overload or semantics (`erase(x)` vs `erase(it)`, `upper_bound` for `lower_bound`) | `WA` | duplicates at the boundary |
 | reading input wrong (stops early, ignores EOF, fixed count) | `WA` | the format variant the statement allows |
 
+`./cpdrill validate -v` prints which hidden test rejects each wrong solution. Check that it is
+the test meant for that bug: a bug caught by accident by an unrelated test is not covered,
+because a contestant's slightly different version of it will pass.
+
 A `TLE` wrong solution must be slow by a wide margin (target ≥ 10× the limit, at least 3×), or it
 will pass on a fast day. If a wrong solution passes, add the hidden test that catches it — do not
 delete the wrong solution.
@@ -170,7 +174,8 @@ the right type, no comments that give anything away). Review attempts start from
   free-text plan question for stl/algorithms. Wrong choices should be plausible mistakes. basics
   exercises usually have no gate (`require_before_coding: false`) or one light question.
 - **Hints**: three, from a nudge to almost the answer. The first asks a question, the last
-  names the method precisely. No code blocks (`validate` rejects them).
+  names the method precisely — except in a disguised exercise, where it describes the method's
+  steps without its name or any tag (see below). No code blocks (`validate` rejects them).
 - **Debrief**: `## Key idea` (the method and its complexity, a short snippet is fine),
   `## Pitfalls` (one bullet per trap, matching the `wrong/` solutions), `## Related` (variants,
   neighbouring tools).
@@ -180,7 +185,10 @@ the right type, no comments that give anything away). Review attempts start from
 `reveal_technique: false` hides technique and tags until the exercise is solved or given up.
 The title must contain neither the technique nor any tag (`validate` checks it), and the
 statement, hints and gate must not name it. A gate question asking which technique applies is
-the point of a disguised exercise.
+the point of a disguised exercise. Hints describe the steps ("sort the cables by cost and take
+each one that joins two separate networks") instead of naming the method, because a hint is
+shown while the technique is still hidden. Leave out of `tags` anything the last hint has to
+say in words; the debrief may name everything.
 
 ## Library entries
 

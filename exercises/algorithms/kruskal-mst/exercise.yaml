@@ -1,0 +1,45 @@
+title: Rural fibre rollout
+difficulty: 3
+tags: [mst, greedy, graphs]
+technique: Minimum spanning tree (Kruskal)
+reveal_technique: false
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Which approach gives the cheapest set of cables connecting every village?"
+      choices:
+        - "Shortest routes from village 1 to every other village, keeping the cables they use"
+        - "Go through cables from cheapest to most expensive, keeping each one that joins two networks that are still separate"
+        - "Keep the n - 1 cheapest cables"
+        - "Try every subset of cables"
+      answer: 1
+      explain: "The cheapest cable across any split of the villages into two sides belongs to some optimal network (the cut property), so taking cables in increasing cost and skipping those inside one network is optimal. Shortest-path trees minimise distances from one village, not the total cost."
+    - prompt: "Why can the n - 1 cheapest cables fail?"
+      choices:
+        - "Some of them can close a loop, leaving a village unconnected"
+        - "They can cost more than n - 1 other cables"
+        - "They never fail"
+      answer: 0
+      explain: "A cable between two villages that are already connected adds cost but no connectivity. You need a fast way to test 'already connected' for each cable."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "If you want the total cost small, which cables do you look at first? When is a cheap cable useless?"
+  - "A cable is useless when its two villages are already linked through cables you chose. How can you test that quickly while you keep adding cables?"
+  - "Sort the cables by cost and take each one whose villages are in different networks, keeping a parent-pointer forest that finds a village's network and merges two networks (with path compression and union by size). Exactly n - 1 cables must be taken, otherwise print -1; sum the costs in a long long."
+library:
+  name: Kruskal MST
+  section: graphs
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [chain], count: 1 }
+    - { args: [chainrev], count: 1 }
+    - { args: [disconnected], count: 1 }
+    - { args: [expensive], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

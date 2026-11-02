@@ -1,0 +1,41 @@
+title: Monastery scriptorium
+difficulty: 3
+tags: [binary-search, greedy]
+technique: Binary search on the answer
+reveal_technique: false
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Which approach fits n = 2·10^5 books?"
+      choices:
+        - "A table over (scribe, last book copied): O(k·n^2)"
+        - "Guess a page limit, check it in one pass over the shelf, and narrow the range of limits by halves"
+        - "Give every scribe about total / k pages"
+        - "Sort the books by size first"
+      answer: 1
+      explain: "Checking one limit is easy (walk the shelf, start a new scribe when the next book would exceed it), and if a limit works every larger one works too. That monotonicity lets you search the smallest workable limit in O(n log(sum))."
+    - prompt: "Between which bounds does the smallest workable limit lie?"
+      choices:
+        - "Between 1 and the total number of pages"
+        - "Between the largest book and the total number of pages"
+        - "Between total / k and the largest book"
+      answer: 1
+      explain: "No limit below the largest book can work, since a book is never split; the total always works (one scribe copies everything). Starting at 1 also forces the check to handle books larger than the limit."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Suppose someone tells you a limit L of pages per scribe. How quickly can you decide whether k scribes are enough?"
+  - "If a limit works, does every larger limit work too? What does that tell you about the set of limits that work?"
+  - "Look for the smallest workable limit between the largest book and the total, halving the candidate range each time. To test a limit, walk the shelf and hand the next book to a new scribe whenever it would push the current one over the limit; sums need long long."
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [one-scribe], count: 1 }
+    - { args: [giant-book], count: 1 }
+    - { args: [uneven], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

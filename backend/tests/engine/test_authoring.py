@@ -137,3 +137,8 @@ def test_validate_requires_wrong_solutions_to_be_rejected(
     assert messages[1].startswith("wrong/broken.cpp does not compile")
     assert "must start with a line like `// expect: WA`" in messages[2]
     assert messages[3].startswith("wrong/other-verdict.cpp gets WA on hidden/edge-01, expected TLE")
+    infos = [i.message for i in check_exercise(exercise, cpp) if i.level == "info"]
+    assert [m.partition(" (")[0] for m in infos] == [
+        "wrong/off-by-one.cpp: WA on hidden/edge-01",
+        "wrong/skips-last.cpp: WA on hidden/edge-01",
+    ]

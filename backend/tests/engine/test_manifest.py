@@ -128,7 +128,7 @@ def test_validate_fails_on_drift_unless_accepted(copied_exercise: Load, cpp: Cpp
     messages = errors(exercise, cpp)
     assert any("regenerated tests differ from the manifest (gen-01.in)" in m for m in messages)
 
-    accepted = check_exercise(exercise, cpp, accept=True)
+    accepted = [i for i in check_exercise(exercise, cpp, accept=True) if i.level != "info"]
     assert [i.level for i in accepted] == ["warning"]
     assert "manifest.json updated" in accepted[0].message
     assert errors(exercise, cpp) == []
