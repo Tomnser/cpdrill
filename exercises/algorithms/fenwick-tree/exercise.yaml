@@ -1,0 +1,41 @@
+title: Warehouse stock ledger
+difficulty: 3
+tags: [fenwick-tree, data-structures, prefix-sums]
+technique: Fenwick tree (binary indexed tree)
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Why do plain prefix sums not work here?"
+      choices:
+        - "An update changes O(n) prefix sums"
+        - "Prefix sums cannot be negative"
+        - "Prefix sums need sorted input"
+      answer: 0
+      explain: "A prefix array answers range sums in O(1) but an update must rewrite every later prefix. A Fenwick tree balances both at O(log n)."
+    - prompt: "In a Fenwick tree, what does i & -i give?"
+      choices:
+        - "The lowest set bit of i: the length of the range tree[i] covers"
+        - "The highest set bit of i"
+        - "The parent of i in a heap"
+      answer: 0
+      explain: "tree[i] stores the sum of the i & -i elements ending at i. Updates climb with i += i & -i, prefix queries descend with i -= i & -i. With i = 0, i & -i is 0 and an update loop never ends: use 1-based indices."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Both updates and range sums must be fast. What is the cost of each with a plain array, and with a prefix-sum array?"
+  - "A range sum is the difference of two prefix sums. Is there a structure where a prefix sum and a point update both cost O(log n)?"
+  - "Use a 1-based Fenwick tree of long long: add climbs with i += i & -i, prefix(i) descends with i -= i & -i, and sum l r is prefix(r) - prefix(l - 1)."
+library:
+  name: Fenwick tree
+  section: data-structures
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [heavy], count: 1 }
+    - { args: [borders], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

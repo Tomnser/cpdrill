@@ -1,0 +1,38 @@
+title: Prime vault codes
+difficulty: 3
+tags: [sieve, modular-arithmetic, number-theory]
+technique: Sieve of Eratosthenes + fast modular exponentiation
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "How long does the sieve of Eratosthenes up to N take?"
+      choices: ["O(N log log N)", "O(N √N)", "O(N²)", "O(√N)"]
+      answer: 0
+      explain: "Each prime p crosses out N / p multiples; summed over primes that is N log log N. Trial division of every number up to N would be O(N √N)."
+    - prompt: "How many multiplications does fast exponentiation need for an exponent near 10^18?"
+      choices: ["About 120 (two per bit)", "About 10^9", "About 10^18", "About 10^6"]
+      answer: 0
+      explain: "Square the base once per bit of k and multiply it into the result when the bit is set: at most 2·60 modular multiplications."
+    - prompt: "Both factors are below 10^9 + 7. In which type must r * b be computed?"
+      choices: ["int", "long long (or unsigned 64-bit)", "double"]
+      answer: 1
+      explain: "The product can reach about 10^18: it fits in 64 bits but not in 32. A double has only 53 bits of precision."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "There are 2·10^5 queries with n up to 10^7. What can you precompute once so that each prime count is O(1)?"
+  - "With prime counts precomputed, the code is a power with an exponent up to 10^18. How can you compute it with far fewer than k multiplications?"
+  - "Sieve up to 10^7 and store prefix counts of primes; answer each query with binary exponentiation (square the base, multiply into the result for each set bit), doing every product in long long modulo 10^9 + 7."
+library:
+  name: Sieve + modular power
+  section: number-theory
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [primes], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

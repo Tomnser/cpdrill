@@ -1,0 +1,38 @@
+title: Glacier temperature log
+difficulty: 3
+tags: [segment-tree, data-structures, range-queries]
+technique: Segment tree (point update, range minimum)
+target_minutes: 20
+limits: { time_ms: 1000 }
+reasoning:
+  require_before_coding: true
+  questions:
+    - prompt: "Why can't a Fenwick tree with prefix 'minimums' answer min over [l, r]?"
+      choices:
+        - "Minimum has no inverse: min(1..r) and min(1..l-1) do not give min(l..r)"
+        - "Fenwick trees cannot store negative numbers"
+        - "It can, with the same prefix(r) - prefix(l - 1) trick"
+      answer: 0
+      explain: "Range sums work as a difference of prefixes because subtraction undoes addition. Nothing undoes min, so the query has to combine disjoint pieces that exactly cover [l, r]: a segment tree."
+    - prompt: "Which value must empty or out-of-range parts of a min query return?"
+      choices: ["0", "+infinity (a value larger than any reading)", "-1", "The first element"]
+      answer: 1
+      explain: "The neutral element of min is +infinity: min(x, +inf) = x. Returning 0 is wrong whenever all readings in the range are positive."
+    - prompt: "In one or two sentences: what is your plan?"
+      free_text: true
+hints:
+  - "Each query and each correction must cost about O(log n). Can the minimum of a range be built from the minimums of a few pre-computed blocks?"
+  - "Store the minimum of every node in a binary tree over the array; a correction changes one leaf and the nodes above it. Which value do you combine for a part outside the query?"
+  - "Iterative segment tree of size 2n: leaves at n + i, tree[i] = min(tree[2i], tree[2i + 1]); for a query walk l and r upwards over [l, r + 1), taking the min of the boundary nodes, starting from +infinity."
+library:
+  name: Segment tree (range min)
+  section: data-structures
+tests:
+  generate:
+    - { args: [small], count: 10 }
+    - { args: [max], count: 2 }
+    - { args: [positive], count: 1 }
+    - { args: [borders], count: 1 }
+stress:
+  gen_args: [small]
+  iterations: 300

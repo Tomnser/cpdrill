@@ -1,0 +1,46 @@
+// expect: WA
+// Stores the tree in int: totals over many shelves of 10^9 items overflow.
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Fenwick {
+    int n;
+    vector<int> tree;  // 1-based
+    explicit Fenwick(int size) : n(size), tree(size + 1, 0) {}
+    void add(int i, int delta) {
+        for (; i <= n; i += i & -i) tree[i] += delta;
+    }
+    long long prefix(int i) const {
+        int sum = 0;
+        for (; i > 0; i -= i & -i) sum += tree[i];
+        return sum;
+    }
+    long long range(int l, int r) const { return prefix(r) - prefix(l - 1); }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    int n, q;
+    cin >> n >> q;
+    Fenwick fw(n);
+    for (int i = 1; i <= n; ++i) {
+        long long a;
+        cin >> a;
+        fw.add(i, a);
+    }
+    string op;
+    while (q--) {
+        cin >> op;
+        if (op == "add") {
+            int i;
+            long long x;
+            cin >> i >> x;
+            fw.add(i, x);
+        } else {
+            int l, r;
+            cin >> l >> r;
+            cout << fw.range(l, r) << '\n';
+        }
+    }
+}
