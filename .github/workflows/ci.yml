@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The same steps as `make check`, split into independent jobs. macOS because the judge targets
+# it: Homebrew GCC, Mach-O linker flags, Darwin's rusage units.
+jobs:
+  backend:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: brew list gcc >/dev/null 2>&1 || brew install gcc
+      - run: cd backend && uv sync --locked
+      - run: make lint typecheck
+      - run: make build-tests
+      - run: make test
+
+  exercises:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: brew list gcc >/dev/null 2>&1 || brew install gcc
+      - run: cd backend && uv sync --locked
+      - run: make build-tests
+      - run: make validate
+
+  frontend:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: cd frontend && npm ci
+      - run: make frontend-check
+      - name: Generated API types are up to date
+        run: git diff --exit-code -- frontend/src/api/schema.d.ts
+      - run: make build

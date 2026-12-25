@@ -99,6 +99,8 @@ SWERC/                              (repo root = the cpdrill app)
   config.example.toml               copied to config.toml (gitignored) by `make setup`
   PLAN.md  CLAUDE.md  AUTHORING.md  README.md   (CLAUDE.md written after M4; AUTHORING.md in M7)
   .claude/skills/new-exercise/SKILL.md
+  .github/workflows/ci.yml          `make check` as parallel macOS jobs *(added after M7)*
+  docs/images/                      README screenshots *(added after M7)*
   runtime/include/bits/stdc++.h     shim: every standard header, used only with clang
   var/                              gitignored: cpdrill.db, cache/bin/
   backend/
