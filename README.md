@@ -1,5 +1,7 @@
 # cpdrill
 
+[![CI](https://github.com/Tomnser/cpdrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Tomnser/cpdrill/actions/workflows/ci.yml)
+
 A local training app for competitive programming in C++, built to prepare for
 [SWERC](https://swerc.eu), the ICPC regional contest for south-western Europe. It combines an
 online-judge-style workflow (editor, samples, hidden tests, verdicts) with deliberate practice:

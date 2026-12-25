@@ -50,7 +50,8 @@ make check       # ruff, mypy --strict, pytest, api-types + tsc + eslint + vites
 make test        # pytest only;  cd frontend && npm run test  for vitest only
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on macOS as parallel jobs.
+GitHub Actions (`.github/workflows/ci.yml`) runs the same checks as parallel jobs
+(macOS for anything that compiles C++, Linux for the frontend).
 `make check` must pass before every commit. Tests marked `needs_compiler` need a working g++.
 
 **Tests never touch `var/cpdrill.db`.** Every test gets a throwaway data dir: API tests build their
